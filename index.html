@@ -1,0 +1,1698 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Absensi Pekerja Harian</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- SheetJS untuk Export Excel/CSV -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+        }
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+        /* Print Styles */
+        @media print {
+            body {
+                background-color: #ffffff !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+            body * {
+                visibility: hidden;
+            }
+            body.printing-daily #print-area,
+            body.printing-daily #print-area * {
+                visibility: visible;
+            }
+            body.printing-daily #print-area {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                padding: 12px;
+            }
+            body.printing-payroll #payroll-print-area,
+            body.printing-payroll #payroll-print-area * {
+                visibility: visible;
+            }
+            body.printing-payroll #payroll-print-area {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                padding: 12px;
+            }
+            .no-print {
+                display: none !important;
+            }
+            table {
+                border-collapse: collapse !important;
+                width: 100% !important;
+            }
+            th, td {
+                border: 1px solid #cbd5e1 !important;
+                padding: 6px 8px !important;
+                font-size: 11px !important;
+            }
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased pb-20 md:pb-8">
+
+    <!-- ========================================== -->
+    <!-- HALAMAN / OVERLAY LOGIN ADMIN              -->
+    <!-- ========================================== -->
+    <div id="login-screen" class="fixed inset-0 bg-slate-900/95 backdrop-blur-sm z-50 flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-7 shadow-2xl space-y-6 border border-slate-100">
+            <div class="text-center space-y-2">
+                <div class="bg-blue-600 text-white w-14 h-14 rounded-2xl flex items-center justify-center mx-auto shadow-md shadow-blue-600/30">
+                    <i data-lucide="lock" class="w-7 h-7"></i>
+                </div>
+                <h2 class="text-xl font-bold text-slate-800 pt-1">Login Admin</h2>
+                <p class="text-xs text-slate-500">Masukkan kode akses untuk mengelola absensi & pembayaran pekerja harian.</p>
+            </div>
+
+            <form onsubmit="handleLogin(event)" class="space-y-4">
+                <div>
+                    <label for="login-passcode" class="block text-xs font-semibold text-slate-700 mb-1.5">Username / Kode Akses</label>
+                    <div class="relative">
+                        <input type="password" id="login-passcode" required placeholder="Masukkan kode akses..."
+                            class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-sm rounded-xl focus:ring-blue-500 focus:border-blue-500 pl-4 pr-10 py-3 font-medium">
+                        <button type="button" onclick="togglePasswordVisibility()" class="absolute right-3 top-3 text-slate-400 hover:text-slate-600">
+                            <i data-lucide="eye" id="eye-icon" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                    <p id="login-error" class="hidden text-xs text-rose-600 font-medium mt-1.5">⚠️ Kode akses salah! Gunakan: <strong>admin</strong></p>
+                </div>
+
+                <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm py-3 rounded-xl shadow-md shadow-blue-600/20 flex items-center justify-center gap-2 transition">
+                    <i data-lucide="log-in" class="w-4 h-4"></i>
+                    <span>Masuk ke Aplikasi</span>
+                </button>
+            </form>
+
+            <div class="bg-blue-50/70 border border-blue-100 rounded-xl p-3 text-center">
+                <p class="text-[11px] text-slate-600">Akses default: <span class="font-mono font-bold text-blue-700 bg-white px-1.5 py-0.5 rounded border border-blue-200">admin</span></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Navbar / Header -->
+    <header class="bg-blue-600 text-white shadow-md sticky top-0 z-30 no-print">
+        <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+                <div class="bg-white/20 p-2 rounded-lg">
+                    <i data-lucide="clipboard-check" class="w-6 h-6 text-white"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg leading-tight">Absensi Pekerja Harian</h1>
+                    <p class="text-xs text-blue-100" id="connection-status">Mode Demo (Penyimpanan Lokal)</p>
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-2">
+                <button onclick="syncData()" id="btn-sync" class="hidden bg-blue-700 hover:bg-blue-800 text-white px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition">
+                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                    <span>Sinkronkan</span>
+                </button>
+                <button onclick="openSettingsModal()" class="bg-white/15 hover:bg-white/25 text-white px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition">
+                    <i data-lucide="settings" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Koneksi & Akses</span>
+                </button>
+                <button onclick="handleLogout()" title="Keluar / Kunci Layar" class="bg-rose-500/80 hover:bg-rose-600 text-white px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition">
+                    <i data-lucide="log-out" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Keluar</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Navigasi Tab Desktop -->
+        <nav class="bg-blue-700/50 border-t border-blue-500/30 hidden md:block">
+            <div class="max-w-6xl mx-auto px-4 flex gap-1">
+                <button onclick="switchTab('harian')" class="nav-btn active px-4 py-2.5 text-sm font-medium border-b-2 border-white text-white flex items-center gap-2" data-tab="harian">
+                    <i data-lucide="calendar-check" class="w-4 h-4"></i> Input & Dashboard Harian
+                </button>
+                <button onclick="switchTab('pekerja')" class="nav-btn px-4 py-2.5 text-sm font-medium border-b-2 border-transparent text-blue-100 hover:text-white flex items-center gap-2" data-tab="pekerja">
+                    <i data-lucide="users" class="w-4 h-4"></i> Database Pekerja
+                </button>
+                <button onclick="switchTab('rekap')" class="nav-btn px-4 py-2.5 text-sm font-medium border-b-2 border-transparent text-blue-100 hover:text-white flex items-center gap-2" data-tab="rekap">
+                    <i data-lucide="wallet" class="w-4 h-4"></i> Rekap & Pembayaran
+                </button>
+                <button onclick="switchTab('riwayat')" class="nav-btn px-4 py-2.5 text-sm font-medium border-b-2 border-transparent text-blue-100 hover:text-white flex items-center gap-2" data-tab="riwayat">
+                    <i data-lucide="history" class="w-4 h-4"></i> Riwayat Absensi
+                </button>
+            </div>
+        </nav>
+    </header>
+
+    <!-- Navigasi Bawah Mobile -->
+    <nav class="fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 flex justify-around py-2 z-30 md:hidden shadow-[0_-2px_10px_rgba(0,0,0,0.05)] no-print">
+        <button onclick="switchTab('harian')" class="mobile-nav-btn active flex flex-col items-center gap-1 text-blue-600 text-[11px] font-medium px-2" data-tab="harian">
+            <i data-lucide="calendar-check" class="w-5 h-5"></i>
+            <span>Harian</span>
+        </button>
+        <button onclick="switchTab('pekerja')" class="mobile-nav-btn flex flex-col items-center gap-1 text-slate-500 text-[11px] font-medium px-2" data-tab="pekerja">
+            <i data-lucide="users" class="w-5 h-5"></i>
+            <span>Pekerja</span>
+        </button>
+        <button onclick="switchTab('rekap')" class="mobile-nav-btn flex flex-col items-center gap-1 text-slate-500 text-[11px] font-medium px-2" data-tab="rekap">
+            <i data-lucide="wallet" class="w-5 h-5"></i>
+            <span>Pembayaran</span>
+        </button>
+        <button onclick="switchTab('riwayat')" class="mobile-nav-btn flex flex-col items-center gap-1 text-slate-500 text-[11px] font-medium px-2" data-tab="riwayat">
+            <i data-lucide="history" class="w-5 h-5"></i>
+            <span>Riwayat</span>
+        </button>
+    </nav>
+
+    <!-- Main Container -->
+    <main class="max-w-6xl mx-auto px-4 pt-5 space-y-6">
+
+        <!-- Loading Banner -->
+        <div id="loading-indicator" class="hidden bg-blue-50 border border-blue-200 text-blue-700 px-4 py-3 rounded-xl flex items-center justify-center gap-3 text-sm font-medium">
+            <div class="animate-spin rounded-full h-4 w-4 border-2 border-blue-600 border-t-transparent"></div>
+            <span id="loading-text">Memproses data...</span>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- TAB 1: DASHBOARD & INPUT ABSENSI HARIAN    -->
+        <!-- ========================================== -->
+        <section id="tab-harian" class="tab-content space-y-6">
+            
+            <!-- Filter Tanggal & Tombol Cetak -->
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80 flex flex-wrap items-center justify-between gap-4 no-print">
+                <div class="flex items-center gap-3 w-full sm:w-auto">
+                    <label for="selected-date" class="text-sm font-semibold text-slate-700 whitespace-nowrap">Tanggal Kerja:</label>
+                    <input type="date" id="selected-date" onchange="handleDateChange()" class="w-full sm:w-auto bg-slate-50 border border-slate-300 text-slate-800 text-sm rounded-xl focus:ring-blue-500 focus:border-blue-500 px-3 py-2 font-medium">
+                </div>
+                <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
+                    <button onclick="printDailyReport()" class="w-full sm:w-auto bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2 rounded-xl text-sm font-medium flex items-center justify-center gap-2 transition">
+                        <i data-lucide="printer" class="w-4 h-4"></i>
+                        <span>Cetak Laporan Hari Ini</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Area Cetak / Dashboard Harian -->
+            <div id="print-area" class="space-y-6">
+                <div class="hidden print:block mb-4 border-b pb-2">
+                    <h2 class="text-xl font-bold">Laporan Absensi Pekerja Harian</h2>
+                    <p class="text-sm text-slate-600" id="print-date-label">Tanggal: -</p>
+                </div>
+
+                <!-- Kartu Statistik Ringkasan -->
+                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+                    <!-- Total Datang -->
+                    <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-sm">
+                        <p class="text-xs font-medium text-slate-500">Total Datang</p>
+                        <p class="text-2xl font-bold text-blue-600 mt-1" id="stat-datang">0 <span class="text-xs font-normal text-slate-500">org</span></p>
+                        <p class="text-[11px] text-slate-400 mt-0.5">Full + Setengah Hari</p>
+                    </div>
+
+                    <!-- Kerja FULL -->
+                    <div class="bg-emerald-50/70 p-3.5 rounded-2xl border border-emerald-200 shadow-sm">
+                        <p class="text-xs font-semibold text-emerald-700">Kerja FULL</p>
+                        <p class="text-2xl font-bold text-emerald-600 mt-1" id="stat-full">0 <span class="text-xs font-normal text-emerald-600">org</span></p>
+                        <p class="text-[11px] text-emerald-600/80 mt-0.5">Sehari penuh</p>
+                    </div>
+
+                    <!-- Setengah Hari -->
+                    <div class="bg-rose-50/70 p-3.5 rounded-2xl border border-rose-200 shadow-sm">
+                        <p class="text-xs font-semibold text-rose-700">Setengah Hari</p>
+                        <p class="text-2xl font-bold text-rose-600 mt-1" id="stat-setengah">0 <span class="text-xs font-normal text-rose-600">org</span></p>
+                        <p class="text-[11px] text-rose-600/80 mt-0.5">Tidak selesai 1 hari</p>
+                    </div>
+
+                    <!-- Tidak Hadir / Absen -->
+                    <div class="bg-slate-100/80 p-3.5 rounded-2xl border border-slate-200 shadow-sm">
+                        <p class="text-xs font-semibold text-slate-600">Tidak Hadir</p>
+                        <p class="text-2xl font-bold text-slate-700 mt-1" id="stat-absen">0 <span class="text-xs font-normal text-slate-500">org</span></p>
+                        <p class="text-[11px] text-slate-500 mt-0.5">Status Absen</p>
+                    </div>
+
+                    <!-- Total Dibayar -->
+                    <div class="bg-blue-600 text-white p-3.5 rounded-2xl shadow-sm">
+                        <p class="text-xs font-medium text-blue-100">Berhak Dibayar</p>
+                        <p class="text-2xl font-bold mt-1" id="stat-dibayar">0 <span class="text-xs font-normal text-blue-200">org</span></p>
+                        <p class="text-[11px] text-blue-200 mt-0.5">Hanya status FULL</p>
+                    </div>
+
+                    <!-- Total Tidak Dibayar -->
+                    <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-sm">
+                        <p class="text-xs font-medium text-slate-500">Tidak Dibayar</p>
+                        <p class="text-2xl font-bold text-slate-700 mt-1" id="stat-tidak-dibayar">0 <span class="text-xs font-normal text-slate-500">org</span></p>
+                        <p class="text-[11px] text-slate-400 mt-0.5">Setengah Hari + Absen</p>
+                    </div>
+                </div>
+
+                <!-- Form Input Pekerja (Disembunyikan saat print) -->
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80 no-print space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                        <div>
+                            <h2 class="font-bold text-base text-slate-800">Catat Pekerja Hari Ini</h2>
+                            <p class="text-xs text-slate-500">Ketik nama baru atau pilih dari nama yang pernah bekerja. Bisa langsung banyak nama dipisah koma/baris baru.</p>
+                        </div>
+                        <button onclick="openBulkModal()" class="text-xs bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 transition">
+                            <i data-lucide="users-round" class="w-4 h-4"></i>
+                            <span>Input Banyak Sekaligus</span>
+                        </button>
+                    </div>
+
+                    <form onsubmit="handleAddSingleWorker(event)" class="grid grid-cols-1 md:grid-cols-12 gap-3">
+                        <!-- Input Nama + Autocomplete -->
+                        <div class="md:col-span-5 relative">
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Nama Pekerja</label>
+                            <div class="relative">
+                                <input type="text" id="worker-name-input" autocomplete="off" placeholder="Ketik nama pekerja..." required
+                                    oninput="showAutocomplete(this.value)" onfocus="showAutocomplete(this.value)"
+                                    class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-sm rounded-xl focus:ring-blue-500 focus:border-blue-500 px-3.5 py-2.5">
+                                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute right-3 top-3"></i>
+                            </div>
+                            <!-- Dropdown Saran Nama -->
+                            <div id="autocomplete-list" class="hidden absolute z-20 w-full bg-white mt-1 border border-slate-200 rounded-xl shadow-lg max-h-48 overflow-y-auto"></div>
+                        </div>
+
+                        <!-- Pilih Status -->
+                        <div class="md:col-span-3">
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Status Kerja</label>
+                            <select id="worker-status-input" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-sm rounded-xl focus:ring-blue-500 focus:border-blue-500 px-3 py-2.5 font-medium">
+                                <option value="FULL">🟢 FULL (Dibayar)</option>
+                                <option value="SETENGAH HARI">🔴 SETENGAH HARI (Tidak Dibayar)</option>
+                                <option value="ABSEN">⚪ ABSEN (Tidak Dibayar)</option>
+                            </select>
+                        </div>
+
+                        <!-- Keterangan Opsional -->
+                        <div class="md:col-span-2">
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Keterangan (Opsional)</label>
+                            <input type="text" id="worker-note-input" placeholder="Misal: Pulang jam 12"
+                                class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-sm rounded-xl focus:ring-blue-500 focus:border-blue-500 px-3 py-2.5">
+                        </div>
+
+                        <!-- Tombol Simpan -->
+                        <div class="md:col-span-2 flex items-end">
+                            <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm px-4 py-2.5 rounded-xl shadow-sm flex items-center justify-center gap-1.5 transition">
+                                <i data-lucide="plus" class="w-4 h-4"></i>
+                                <span>Catat</span>
+                            </button>
+                        </div>
+                    </form>
+
+                    <!-- Quick Pick Pekerja Langgeng / Sebelumnya -->
+                    <div id="quick-pick-container" class="pt-1 hidden">
+                        <p class="text-[11px] font-medium text-slate-500 mb-1.5">Klik cepat pekerja yang sering datang (belum dicatat hari ini):</p>
+                        <div id="quick-pick-list" class="flex flex-wrap gap-1.5"></div>
+                    </div>
+                </div>
+
+                <!-- Daftar Absensi Hari Ini -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+                    <div class="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                        <h3 class="font-bold text-slate-800 text-base">Daftar Kehadiran (<span id="daily-count-badge">0</span> Orang)</h3>
+                        <div class="flex items-center gap-2 no-print">
+                            <input type="text" id="search-daily" oninput="renderDailyList()" placeholder="Cari nama di daftar..." class="bg-slate-50 border border-slate-200 text-xs rounded-lg px-3 py-1.5 focus:outline-none focus:border-blue-500">
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50/80 text-slate-500 text-xs uppercase border-b border-slate-200">
+                                    <th class="py-3 px-4 font-semibold w-12">No</th>
+                                    <th class="py-3 px-4 font-semibold">Nama Pekerja</th>
+                                    <th class="py-3 px-4 font-semibold">Status Kerja (Klik untuk ubah)</th>
+                                    <th class="py-3 px-4 font-semibold">Pembayaran</th>
+                                    <th class="py-3 px-4 font-semibold">Keterangan</th>
+                                    <th class="py-3 px-4 font-semibold text-right no-print">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="daily-attendance-tbody" class="divide-y divide-slate-100 text-sm">
+                                <!-- Diisi via JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- TAB 2: DATABASE PEKERJA                    -->
+        <!-- ========================================== -->
+        <section id="tab-pekerja" class="tab-content hidden space-y-5">
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h2 class="font-bold text-lg text-slate-800">Database Pekerja Fleksibel</h2>
+                        <p class="text-xs text-slate-500">Daftar seluruh nama yang pernah tercatat. Kategori diperbarui otomatis berdasarkan frekuensi kehadiran.</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                        <select id="filter-worker-category" onchange="renderWorkersTable()" class="bg-slate-50 border border-slate-300 text-slate-700 text-xs rounded-xl px-3 py-2 font-medium">
+                            <option value="ALL">Semua Kategori</option>
+                            <option value="PEKERJA LANGGENG">Pekerja Langgeng</option>
+                            <option value="PEKERJA BARU">Pekerja Baru</option>
+                            <option value="PEKERJA TIDAK AKTIF">Pekerja Tidak Aktif</option>
+                        </select>
+                        <input type="text" id="search-worker-db" oninput="renderWorkersTable()" placeholder="Cari nama pekerja..." class="bg-slate-50 border border-slate-300 text-xs rounded-xl px-3 py-2 w-full sm:w-48">
+                    </div>
+                </div>
+
+                <!-- Keterangan Kategori -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                    <div class="bg-blue-50/60 border border-blue-100 p-3 rounded-xl">
+                        <span class="font-bold text-blue-700 block mb-0.5">🔵 PEKERJA LANGGENG</span>
+                        <span class="text-slate-600">Sudah datang bekerja minimal 3 kali dan masih aktif dalam 14 hari terakhir.</span>
+                    </div>
+                    <div class="bg-amber-50/60 border border-amber-100 p-3 rounded-xl">
+                        <span class="font-bold text-amber-700 block mb-0.5">🟡 PEKERJA BARU</span>
+                        <span class="text-slate-600">Baru tercatat datang 1 - 2 kali dalam sistem absensi.</span>
+                    </div>
+                    <div class="bg-slate-100 border border-slate-200 p-3 rounded-xl">
+                        <span class="font-bold text-slate-700 block mb-0.5">⚪ PEKERJA TIDAK AKTIF</span>
+                        <span class="text-slate-600">Tidak pernah tercatat hadir lagi lebih dari 14 hari terakhir.</span>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-200">
+                                <th class="py-3 px-4 font-semibold">Nama Pekerja</th>
+                                <th class="py-3 px-4 font-semibold">Kategori</th>
+                                <th class="py-3 px-4 font-semibold">Pertama Bekerja</th>
+                                <th class="py-3 px-4 font-semibold">Terakhir Bekerja</th>
+                                <th class="py-3 px-4 font-semibold text-center">Total Datang</th>
+                                <th class="py-3 px-4 font-semibold text-center text-emerald-600">FULL</th>
+                                <th class="py-3 px-4 font-semibold text-center text-rose-600">Setengah</th>
+                                <th class="py-3 px-4 font-semibold text-center text-slate-500">Absen</th>
+                                <th class="py-3 px-4 font-semibold text-right">Detail</th>
+                            </tr>
+                        </thead>
+                        <tbody id="workers-db-tbody" class="divide-y divide-slate-100 text-sm">
+                            <!-- Diisi via JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- TAB 3: REKAP PEMBAYARAN                    -->
+        <!-- ========================================== -->
+        <section id="tab-rekap" class="tab-content hidden space-y-5">
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80 space-y-5">
+                <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4 no-print">
+                    <div>
+                        <h2 class="font-bold text-lg text-slate-800">Rekapitulasi & Daftar Gajian Pekerja</h2>
+                        <p class="text-xs text-slate-500">Rumus: <strong class="text-slate-700">Total Gaji = Jumlah Status FULL × Upah Per Hari</strong>. Siap cetak PDF atau Excel untuk pembagian gaji.</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button onclick="printPayrollReport()" class="bg-blue-600 hover:bg-blue-700 text-white px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-xs transition">
+                            <i data-lucide="printer" class="w-4 h-4"></i> Cetak Gajian (PDF / Print)
+                        </button>
+                        <button onclick="exportPayroll('xlsx')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition">
+                            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Excel
+                        </button>
+                        <button onclick="exportPayroll('csv')" class="bg-slate-700 hover:bg-slate-800 text-white px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition">
+                            <i data-lucide="download" class="w-4 h-4"></i> CSV
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Pengaturan Filter Bulan, Periode & Upah -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200/70 no-print">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Pilih Bulan Gajian</label>
+                        <input type="month" id="rekap-month-picker" onchange="applyPayrollMonthFilter()" class="w-full bg-white border border-slate-300 text-sm font-medium rounded-xl px-3 py-2">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Dari Tanggal</label>
+                        <input type="date" id="rekap-start-date" onchange="renderPayrollTable()" class="w-full bg-white border border-slate-300 text-sm rounded-xl px-3 py-2">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Sampai Tanggal</label>
+                        <input type="date" id="rekap-end-date" onchange="renderPayrollTable()" class="w-full bg-white border border-slate-300 text-sm rounded-xl px-3 py-2">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Upah Per Hari (Rp)</label>
+                        <input type="number" id="daily-wage-input" value="100000" step="5000" oninput="saveWageSetting(); renderPayrollTable()" class="w-full bg-white border border-slate-300 text-sm font-bold text-blue-700 rounded-xl px-3 py-2">
+                    </div>
+                    <div class="bg-blue-600 text-white p-3 rounded-xl flex flex-col justify-center">
+                        <span class="text-[11px] text-blue-100 font-medium">Total Dana Gajian</span>
+                        <span class="text-lg font-bold" id="total-payroll-amount">Rp 0</span>
+                    </div>
+                </div>
+
+                <!-- Area Khusus Cetak Laporan Gajian -->
+                <div id="payroll-print-area" class="space-y-4">
+                    <!-- Kop Dokumen (Muncul Saat Print / PDF) -->
+                    <div class="hidden print:block border-b-2 border-slate-800 pb-3 mb-4">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <h1 class="text-xl font-bold uppercase tracking-wide text-slate-900">DAFTAR PEMBAYARAN GAJI PEKERJA HARIAN</h1>
+                                <p class="text-xs text-slate-600 mt-1" id="print-payroll-period">Periode: -</p>
+                                <p class="text-xs text-slate-600" id="print-payroll-wage">Standar Upah Harian (FULL): Rp 0 / hari</p>
+                            </div>
+                            <div class="text-right text-xs text-slate-500">
+                                <p id="print-payroll-generated">Dicetak: -</p>
+                                <p class="font-semibold text-slate-700 mt-1" id="print-payroll-summary-count">Total Penerima Gaji: 0 Orang</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table id="payroll-table" class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
+                                    <th class="py-3 px-3 font-semibold w-10 text-center">No</th>
+                                    <th class="py-3 px-4 font-semibold">Nama Pekerja</th>
+                                    <th class="py-3 px-3 font-semibold text-center text-emerald-700">FULL</th>
+                                    <th class="py-3 px-3 font-semibold text-center text-rose-700">Setengah</th>
+                                    <th class="py-3 px-3 font-semibold text-center text-slate-600">Absen</th>
+                                    <th class="py-3 px-3 font-semibold text-center bg-blue-50/50 text-blue-800">Hari Dibayar</th>
+                                    <th class="py-3 px-4 font-semibold text-right">Upah / Hari</th>
+                                    <th class="py-3 px-4 font-semibold text-right bg-emerald-50/50 text-emerald-800">Total Gaji Diterima</th>
+                                    <th class="py-3 px-4 font-semibold text-center hidden print:table-cell w-28">Tanda Tangan</th>
+                                </tr>
+                            </thead>
+                            <tbody id="payroll-tbody" class="divide-y divide-slate-100 text-sm">
+                                <!-- Diisi via JS -->
+                            </tbody>
+                            <tfoot id="payroll-tfoot" class="bg-slate-100 font-bold text-slate-800 text-sm border-t-2 border-slate-300">
+                                <!-- Diisi via JS -->
+                            </tfoot>
+                        </table>
+                    </div>
+
+                    <!-- Kolom Pengesahan Admin (Muncul Saat Print / PDF) -->
+                    <div class="hidden print:grid grid-cols-2 gap-8 pt-8 mt-6 text-xs text-slate-700">
+                        <div>
+                            <p class="font-semibold">Catatan Pembayaran:</p>
+                            <ul class="list-disc pl-4 mt-1 space-y-0.5 text-[11px] text-slate-600">
+                                <li>Perhitungan gaji hanya berdasarkan kehadiran berstatus <strong>FULL</strong>.</li>
+                                <li>Status <strong>SETENGAH HARI</strong> dan <strong>ABSEN</strong> tidak termasuk hitungan upah harian.</li>
+                            </ul>
+                        </div>
+                        <div class="text-center">
+                            <p>Mengetahui / Admin Keuangan,</p>
+                            <div class="h-16"></div>
+                            <p class="font-bold underline">( ........................................ )</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- TAB 4: RIWAYAT ABSENSI                     -->
+        <!-- ========================================== -->
+        <section id="tab-riwayat" class="tab-content hidden space-y-5">
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h2 class="font-bold text-lg text-slate-800">Riwayat Catatan Absensi</h2>
+                        <p class="text-xs text-slate-500">Telusuri seluruh log absensi berdasarkan nama pekerja atau bulan tertentu.</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                        <input type="month" id="history-month-filter" onchange="renderHistoryTable()" class="bg-slate-50 border border-slate-300 text-xs rounded-xl px-3 py-2">
+                        <input type="text" id="history-name-filter" oninput="renderHistoryTable()" placeholder="Cari nama pekerja..." class="bg-slate-50 border border-slate-300 text-xs rounded-xl px-3 py-2 w-full sm:w-48">
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-200">
+                                <th class="py-3 px-4 font-semibold">Tanggal</th>
+                                <th class="py-3 px-4 font-semibold">Nama Pekerja</th>
+                                <th class="py-3 px-4 font-semibold">Status</th>
+                                <th class="py-3 px-4 font-semibold">Pembayaran</th>
+                                <th class="py-3 px-4 font-semibold">Keterangan</th>
+                            </tr>
+                        </thead>
+                        <tbody id="history-tbody" class="divide-y divide-slate-100 text-sm">
+                            <!-- Diisi via JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ========================================== -->
+    <!-- MODAL INPUT BANYAK PEKERJA SEKALIGUS       -->
+    <!-- ========================================== -->
+    <div id="bulk-modal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 class="font-bold text-lg text-slate-800">Input Banyak Pekerja Sekaligus</h3>
+                <button onclick="closeBulkModal()" class="text-slate-400 hover:text-slate-600">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Masukkan Daftar Nama Pekerja</label>
+                    <p class="text-[11px] text-slate-500 mb-2">Pisahkan setiap nama dengan tanda koma (,) atau baris baru (Enter). Sistem otomatis mencegah nama ganda pada tanggal yang sama.</p>
+                    <textarea id="bulk-names-input" rows="5" placeholder="Contoh:&#10;Budi&#10;Andi&#10;Rudi, Siti, Joko" class="w-full bg-slate-50 border border-slate-300 rounded-xl p-3 text-sm focus:ring-blue-500 focus:border-blue-500"></textarea>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Status Awal untuk Semua Nama di Atas</label>
+                    <select id="bulk-status-input" class="w-full bg-slate-50 border border-slate-300 text-sm rounded-xl px-3 py-2.5 font-medium">
+                        <option value="FULL">🟢 FULL (Dibayar)</option>
+                        <option value="SETENGAH HARI">🔴 SETENGAH HARI (Tidak Dibayar)</option>
+                        <option value="ABSEN">⚪ ABSEN (Tidak Dibayar)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="flex justify-end gap-2 pt-2">
+                <button onclick="closeBulkModal()" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl">Batal</button>
+                <button onclick="processBulkInput()" class="px-4 py-2 text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-xl">Simpan Semua</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL PENGATURAN KONEKSI GOOGLE SHEETS     -->
+    <!-- ========================================== -->
+    <div id="settings-modal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 class="font-bold text-lg text-slate-800">Koneksi Database & Akses Admin</h3>
+                <button onclick="closeSettingsModal()" class="text-slate-400 hover:text-slate-600">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            
+            <div class="space-y-3 text-sm">
+                <p class="text-slate-600 text-xs leading-relaxed">
+                    Tempelkan <strong>URL Web App Google Apps Script</strong> Anda di bawah ini agar seluruh data tersimpan otomatis ke Google Sheets. Jika dikosongkan, aplikasi berjalan dalam <em>Mode Demo (Penyimpanan Lokal Browser)</em>.
+                </p>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">URL Web App Google Apps Script</label>
+                    <input type="url" id="gas-url-input" placeholder="https://script.google.com/macros/s/AKfycb.../exec" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-xs font-mono">
+                </div>
+                <div class="pt-1 border-t border-slate-100">
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Kode Akses Login Admin</label>
+                    <input type="text" id="admin-passcode-input" placeholder="Default: admin" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold">
+                    <p class="text-[11px] text-slate-400 mt-1">Default bawaan adalah <strong>admin</strong>. Anda dapat menggantinya di sini.</p>
+                </div>
+                <div class="bg-amber-50 border border-amber-200 p-3 rounded-xl text-xs text-amber-800 flex items-start gap-2">
+                    <i data-lucide="info" class="w-4 h-4 shrink-0 mt-0.5"></i>
+                    <span>Pastikan saat deploy Apps Script, akses diatur ke <strong>"Anyone" (Siapa saja)</strong> agar aplikasi web ini dapat mengirim dan membaca data.</span>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                <button onclick="resetDemoData()" class="text-xs text-rose-600 hover:underline font-medium">Reset Data Demo Lokal</button>
+                <div class="flex gap-2">
+                    <button onclick="closeSettingsModal()" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl">Tutup</button>
+                    <button onclick="saveGasUrl()" class="px-4 py-2 text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-xl">Simpan & Hubungkan</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL KONFIRMASI HAPUS (PENGGANTI CONFIRM)  -->
+    <!-- ========================================== -->
+    <div id="confirm-modal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl space-y-4">
+            <div class="flex items-center gap-3 text-rose-600">
+                <div class="bg-rose-100 p-2 rounded-full">
+                    <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+                </div>
+                <h3 class="font-bold text-base text-slate-800">Konfirmasi Hapus</h3>
+            </div>
+            <p id="confirm-message" class="text-sm text-slate-600">Apakah Anda yakin ingin menghapus data absensi ini?</p>
+            <div class="flex justify-end gap-2">
+                <button onclick="closeConfirmModal()" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl">Batal</button>
+                <button id="confirm-yes-btn" class="px-4 py-2 text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white rounded-xl">Ya, Hapus</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-16 md:bottom-6 right-4 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-slate-800 text-white text-xs font-medium px-4 py-3 rounded-xl shadow-lg flex items-center gap-2">
+            <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+            <span id="toast-message">Berhasil disimpan</span>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // STATE & KONFIGURASI APLIKASI
+        // ==========================================
+        const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbz4BPY73QNEkkOxpTrp892X7KrEwX5hc-2WR-A0CEiMdTJ4Vf6ArqDg1cM7V8dITYMcbA/exec';
+        let GAS_URL = localStorage.getItem('absensi_gas_url') || DEFAULT_GAS_URL;
+        let ADMIN_PASSCODE = localStorage.getItem('absensi_admin_passcode') || 'admin';
+        let attendanceRecords = []; // Format: { id, date, workerId, name, status, note, paymentStatus, timestamp }
+        let workersDatabase = [];   // Dihitung dinamis dari attendanceRecords
+        let confirmCallback = null;
+
+        // ==========================================
+        // INISIALISASI HALAMAN
+        // ==========================================
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+
+            // Cek status sesi login admin
+            if (sessionStorage.getItem('absensi_logged_in') === 'true') {
+                const loginScreen = document.getElementById('login-screen');
+                if (loginScreen) loginScreen.classList.add('hidden');
+            }
+
+            // Set default tanggal hari ini (YYYY-MM-DD waktu lokal)
+            const todayStr = getTodayLocal();
+            document.getElementById('selected-date').value = todayStr;
+
+            // Set default filter bulan & periode rekap (awal bulan s/d akhir bulan ini)
+            const now = new Date();
+            const currentMonthStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+            const firstDayOfMonth = `${currentMonthStr}-01`;
+            const lastDayObj = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+            const lastDayOfMonth = `${currentMonthStr}-${String(lastDayObj.getDate()).padStart(2, '0')}`;
+
+            document.getElementById('rekap-month-picker').value = currentMonthStr;
+            document.getElementById('rekap-start-date').value = firstDayOfMonth;
+            document.getElementById('rekap-end-date').value = lastDayOfMonth;
+            document.getElementById('history-month-filter').value = currentMonthStr;
+
+            // Load pengaturan upah per hari
+            const savedWage = localStorage.getItem('absensi_daily_wage');
+            if (savedWage) {
+                document.getElementById('daily-wage-input').value = savedWage;
+            }
+
+            // Setup modal konfirmasi
+            document.getElementById('confirm-yes-btn').addEventListener('click', () => {
+                if (confirmCallback) confirmCallback();
+                closeConfirmModal();
+            });
+
+            // Tutup autocomplete saat klik di luar
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('#worker-name-input') && !e.target.closest('#autocomplete-list')) {
+                    document.getElementById('autocomplete-list').classList.add('hidden');
+                }
+            });
+
+            updateConnectionUI();
+            loadAllData();
+        });
+
+        // ==========================================
+        // SISTEM LOGIN & KEAMANAN ADMIN
+        // ==========================================
+        function handleLogin(event) {
+            event.preventDefault();
+            const input = document.getElementById('login-passcode');
+            const errorEl = document.getElementById('login-error');
+            const entered = input.value.trim();
+
+            if (entered === ADMIN_PASSCODE) {
+                sessionStorage.setItem('absensi_logged_in', 'true');
+                document.getElementById('login-screen').classList.add('hidden');
+                errorEl.classList.add('hidden');
+                input.value = '';
+                showToast('Selamat datang, Admin!');
+            } else {
+                errorEl.classList.remove('hidden');
+                input.focus();
+                input.select();
+            }
+        }
+
+        function handleLogout() {
+            sessionStorage.removeItem('absensi_logged_in');
+            const loginScreen = document.getElementById('login-screen');
+            if (loginScreen) {
+                loginScreen.classList.remove('hidden');
+                const input = document.getElementById('login-passcode');
+                if (input) {
+                    input.value = '';
+                    input.focus();
+                }
+            }
+            showToast('Sesi dikunci. Silakan login kembali.');
+        }
+
+        function togglePasswordVisibility() {
+            const input = document.getElementById('login-passcode');
+            const icon = document.getElementById('eye-icon');
+            if (input.type === 'password') {
+                input.type = 'text';
+                icon.setAttribute('data-lucide', 'eye-off');
+            } else {
+                input.type = 'password';
+                icon.setAttribute('data-lucide', 'eye');
+            }
+            lucide.createIcons();
+        }
+
+        // ==========================================
+        // UTILITAS TANGGAL & FORMATTER
+        // ==========================================
+        function getTodayLocal() {
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const day = String(now.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        function formatDateIndo(dateStr) {
+            if (!dateStr) return '-';
+            const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+            const parts = dateStr.split('-');
+            if (parts.length !== 3) return dateStr;
+            return `${parseInt(parts[2], 10)} ${months[parseInt(parts[1], 10) - 1]} ${parts[0]}`;
+        }
+
+        function formatMonthIndo(monthStr) {
+            if (!monthStr) return '-';
+            const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+            const parts = monthStr.split('-');
+            if (parts.length !== 2) return monthStr;
+            return `${months[parseInt(parts[1], 10) - 1]} ${parts[0]}`;
+        }
+
+        function formatRupiah(angka) {
+            return 'Rp ' + Number(angka || 0).toLocaleString('id-ID');
+        }
+
+        function getPaymentStatus(workStatus) {
+            return workStatus === 'FULL' ? 'Dibayar' : 'Tidak dibayar';
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-message').textContent = msg;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        function setLoading(isLoading, text = 'Menyinkronkan dengan Google Sheets...') {
+            const loader = document.getElementById('loading-indicator');
+            document.getElementById('loading-text').textContent = text;
+            if (isLoading) loader.classList.remove('hidden');
+            else loader.classList.add('hidden');
+        }
+
+        // ==========================================
+        // NAVIGASI TAB
+        // ==========================================
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+
+            // Update desktop nav
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                if (btn.dataset.tab === tabName) {
+                    btn.classList.add('border-white', 'text-white');
+                    btn.classList.remove('border-transparent', 'text-blue-100');
+                } else {
+                    btn.classList.remove('border-white', 'text-white');
+                    btn.classList.add('border-transparent', 'text-blue-100');
+                }
+            });
+
+            // Update mobile nav
+            document.querySelectorAll('.mobile-nav-btn').forEach(btn => {
+                if (btn.dataset.tab === tabName) {
+                    btn.classList.add('text-blue-600');
+                    btn.classList.remove('text-slate-500');
+                } else {
+                    btn.classList.remove('text-blue-600');
+                    btn.classList.add('text-slate-500');
+                }
+            });
+
+            if (tabName === 'pekerja') renderWorkersTable();
+            if (tabName === 'rekap') renderPayrollTable();
+            if (tabName === 'riwayat') renderHistoryTable();
+        }
+
+        // ==========================================
+        // MANAJEMEN DATA (GOOGLE SHEETS / LOCAL DEMO)
+        // ==========================================
+        function updateConnectionUI() {
+            const statusEl = document.getElementById('connection-status');
+            const syncBtn = document.getElementById('btn-sync');
+            if (GAS_URL) {
+                statusEl.innerHTML = '<span class="inline-block w-2 h-2 rounded-full bg-emerald-400 mr-1"></span> Terhubung ke Google Sheets';
+                syncBtn.classList.remove('hidden');
+            } else {
+                statusEl.innerHTML = '<span class="inline-block w-2 h-2 rounded-full bg-amber-300 mr-1"></span> Mode Demo (Penyimpanan Lokal)';
+                syncBtn.classList.add('hidden');
+            }
+        }
+
+        async function loadAllData() {
+            if (GAS_URL) {
+                setLoading(true, 'Mengambil data dari Google Sheets...');
+                try {
+                    const response = await fetch(`${GAS_URL}?action=getAllData`);
+                    const result = await response.json();
+                    if (result.status === 'success') {
+                        attendanceRecords = result.attendance || [];
+                        localStorage.setItem('absensi_records_backup', JSON.stringify(attendanceRecords));
+                        refreshAllViews();
+                        showToast('Data berhasil dimuat dari Google Sheets');
+                    } else {
+                        throw new Error(result.message || 'Gagal memuat data');
+                    }
+                } catch (err) {
+                    console.error(err);
+                    showToast('Gagal terhubung ke Google Sheets, memuat data cadangan...');
+                    loadLocalData();
+                } finally {
+                    setLoading(false);
+                }
+            } else {
+                loadLocalData();
+            }
+        }
+
+        function syncData() {
+            loadAllData();
+        }
+
+        function loadLocalData() {
+            const saved = localStorage.getItem('absensi_records_demo');
+            if (saved) {
+                attendanceRecords = JSON.parse(saved);
+            } else {
+                // Seed data contoh agar langsung terlihat cara kerjanya
+                const today = getTodayLocal();
+                const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+                const twoDaysAgo = new Date(Date.now() - 2 * 86400000).toISOString().split('T')[0];
+                attendanceRecords = [
+                    { id: 'ABS-101', date: twoDaysAgo, workerId: 'PKJ-001', name: 'Budi', status: 'FULL', note: '', paymentStatus: 'Dibayar', timestamp: new Date().toISOString() },
+                    { id: 'ABS-102', date: twoDaysAgo, workerId: 'PKJ-002', name: 'Andi', status: 'FULL', note: '', paymentStatus: 'Dibayar', timestamp: new Date().toISOString() },
+                    { id: 'ABS-103', date: yesterday, workerId: 'PKJ-001', name: 'Budi', status: 'FULL', note: '', paymentStatus: 'Dibayar', timestamp: new Date().toISOString() },
+                    { id: 'ABS-104', date: yesterday, workerId: 'PKJ-002', name: 'Andi', status: 'SETENGAH HARI', note: 'Pulang siang', paymentStatus: 'Tidak dibayar', timestamp: new Date().toISOString() },
+                    { id: 'ABS-105', date: yesterday, workerId: 'PKJ-003', name: 'Siti', status: 'FULL', note: '', paymentStatus: 'Dibayar', timestamp: new Date().toISOString() },
+                    { id: 'ABS-106', date: today, workerId: 'PKJ-001', name: 'Budi', status: 'FULL', note: '', paymentStatus: 'Dibayar', timestamp: new Date().toISOString() },
+                    { id: 'ABS-107', date: today, workerId: 'PKJ-003', name: 'Siti', status: 'FULL', note: '', paymentStatus: 'Dibayar', timestamp: new Date().toISOString() },
+                    { id: 'ABS-108', date: today, workerId: 'PKJ-004', name: 'Joko', status: 'SETENGAH HARI', note: 'Izin keperluan keluarga jam 12', paymentStatus: 'Tidak dibayar', timestamp: new Date().toISOString() },
+                    { id: 'ABS-109', date: today, workerId: 'PKJ-005', name: 'Rudi', status: 'ABSEN', note: 'Sakit', paymentStatus: 'Tidak dibayar', timestamp: new Date().toISOString() }
+                ];
+                saveLocalData();
+            }
+            refreshAllViews();
+        }
+
+        function saveLocalData() {
+            localStorage.setItem('absensi_records_demo', JSON.stringify(attendanceRecords));
+        }
+
+        async function pushActionToBackend(payload) {
+            if (!GAS_URL) {
+                saveLocalData();
+                refreshAllViews();
+                return true;
+            }
+
+            setLoading(true, 'Menyimpan perubahan ke Google Sheets...');
+            try {
+                const response = await fetch(GAS_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify(payload)
+                });
+                const result = await response.json();
+                if (result.status === 'success') {
+                    refreshAllViews();
+                    return true;
+                } else {
+                    showToast('Error Google Sheets: ' + (result.message || 'Gagal menyimpan'));
+                    return false;
+                }
+            } catch (err) {
+                console.error(err);
+                showToast('Koneksi bermasalah. Perubahan disimpan sementara di lokal.');
+                saveLocalData();
+                refreshAllViews();
+                return false;
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        // ==========================================
+        // KALKULASI DATABASE & KATEGORI PEKERJA
+        // ==========================================
+        function rebuildWorkersDatabase() {
+            const map = new Map();
+            const today = new Date(getTodayLocal());
+
+            attendanceRecords.forEach(rec => {
+                const cleanName = rec.name.trim();
+                const key = cleanName.toLowerCase();
+
+                if (!map.has(key)) {
+                    map.set(key, {
+                        id: rec.workerId || 'PKJ-' + String(map.size + 1).padStart(3, '0'),
+                        name: cleanName,
+                        firstDate: rec.date,
+                        lastDate: rec.date,
+                        totalPresent: 0,
+                        fullCount: 0,
+                        halfCount: 0,
+                        absentCount: 0
+                    });
+                }
+
+                const w = map.get(key);
+                if (rec.date < w.firstDate) w.firstDate = rec.date;
+                if (rec.date > w.lastDate) w.lastDate = rec.date;
+
+                if (rec.status === 'FULL') {
+                    w.fullCount++;
+                    w.totalPresent++;
+                } else if (rec.status === 'SETENGAH HARI') {
+                    w.halfCount++;
+                    w.totalPresent++;
+                } else if (rec.status === 'ABSEN') {
+                    w.absentCount++;
+                }
+            });
+
+            workersDatabase = Array.from(map.values()).map(w => {
+                const lastDateObj = new Date(w.lastDate);
+                const diffDays = Math.floor((today - lastDateObj) / (1000 * 60 * 60 * 24));
+
+                let category = 'PEKERJA BARU';
+                if (diffDays > 14) {
+                    category = 'PEKERJA TIDAK AKTIF';
+                } else if (w.totalPresent >= 3) {
+                    category = 'PEKERJA LANGGENG';
+                }
+
+                return { ...w, category };
+            });
+
+            // Urutkan berdasarkan paling sering datang
+            workersDatabase.sort((a, b) => b.totalPresent - a.totalPresent);
+        }
+
+        function refreshAllViews() {
+            rebuildWorkersDatabase();
+            renderDailyDashboard();
+            renderDailyList();
+            renderQuickPickWorkers();
+            renderWorkersTable();
+            renderPayrollTable();
+            renderHistoryTable();
+        }
+
+        // ==========================================
+        // TAB 1: INPUT & DASHBOARD HARIAN
+        // ==========================================
+        function handleDateChange() {
+            renderDailyDashboard();
+            renderDailyList();
+            renderQuickPickWorkers();
+        }
+
+        function getRecordsBySelectedDate() {
+            const selectedDate = document.getElementById('selected-date').value;
+            return attendanceRecords.filter(r => r.date === selectedDate);
+        }
+
+        function renderDailyDashboard() {
+            const records = getRecordsBySelectedDate();
+            let fullCount = 0;
+            let halfCount = 0;
+            let absentCount = 0;
+
+            records.forEach(r => {
+                if (r.status === 'FULL') fullCount++;
+                else if (r.status === 'SETENGAH HARI') halfCount++;
+                else if (r.status === 'ABSEN') absentCount++;
+            });
+
+            const totalDatang = fullCount + halfCount;
+            const totalDibayar = fullCount;
+            const totalTidakDibayar = halfCount + absentCount;
+
+            document.getElementById('stat-datang').innerHTML = `${totalDatang} <span class="text-xs font-normal text-slate-500">org</span>`;
+            document.getElementById('stat-full').innerHTML = `${fullCount} <span class="text-xs font-normal text-emerald-600">org</span>`;
+            document.getElementById('stat-setengah').innerHTML = `${halfCount} <span class="text-xs font-normal text-rose-600">org</span>`;
+            document.getElementById('stat-absen').innerHTML = `${absentCount} <span class="text-xs font-normal text-slate-500">org</span>`;
+            document.getElementById('stat-dibayar').innerHTML = `${totalDibayar} <span class="text-xs font-normal text-blue-200">org</span>`;
+            document.getElementById('stat-tidak-dibayar').innerHTML = `${totalTidakDibayar} <span class="text-xs font-normal text-slate-500">org</span>`;
+            document.getElementById('daily-count-badge').textContent = records.length;
+        }
+
+        function renderDailyList() {
+            const tbody = document.getElementById('daily-attendance-tbody');
+            const searchQuery = document.getElementById('search-daily').value.trim().toLowerCase();
+            let records = getRecordsBySelectedDate();
+
+            if (searchQuery) {
+                records = records.filter(r => r.name.toLowerCase().includes(searchQuery));
+            }
+
+            if (records.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="py-10 text-center text-slate-400 text-sm">
+                            Belum ada data absensi untuk tanggal ini. Silakan tambahkan nama pekerja di form di atas.
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = records.map((rec, idx) => {
+                const isFull = rec.status === 'FULL';
+                const isHalf = rec.status === 'SETENGAH HARI';
+                const isAbsen = rec.status === 'ABSEN';
+
+                const paymentBadge = isFull
+                    ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700">✓ Dibayar</span>`
+                    : `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-600">✕ Tidak dibayar</span>`;
+
+                return `
+                    <tr class="hover:bg-slate-50/80 transition">
+                        <td class="py-3 px-4 text-slate-500 font-medium">${idx + 1}</td>
+                        <td class="py-3 px-4 font-bold text-slate-800">${escapeHtml(rec.name)}</td>
+                        <td class="py-3 px-4">
+                            <div class="inline-flex rounded-xl bg-slate-100 p-1 gap-1 no-print">
+                                <button onclick="changeWorkerStatus('${rec.id}', 'FULL')" 
+                                    class="px-2.5 py-1 rounded-lg text-xs font-semibold transition ${isFull ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-600 hover:bg-white'}">
+                                    FULL
+                                </button>
+                                <button onclick="changeWorkerStatus('${rec.id}', 'SETENGAH HARI')" 
+                                    class="px-2.5 py-1 rounded-lg text-xs font-semibold transition ${isHalf ? 'bg-rose-600 text-white shadow-xs' : 'text-slate-600 hover:bg-white'}">
+                                    SETENGAH HARI
+                                </button>
+                                <button onclick="changeWorkerStatus('${rec.id}', 'ABSEN')" 
+                                    class="px-2.5 py-1 rounded-lg text-xs font-semibold transition ${isAbsen ? 'bg-slate-600 text-white shadow-xs' : 'text-slate-600 hover:bg-white'}">
+                                    ABSEN
+                                </button>
+                            </div>
+                            <span class="hidden print:inline font-semibold">${rec.status}</span>
+                        </td>
+                        <td class="py-3 px-4">${paymentBadge}</td>
+                        <td class="py-3 px-4 text-xs text-slate-500">${escapeHtml(rec.note || '-')}</td>
+                        <td class="py-3 px-4 text-right no-print">
+                            <button onclick="confirmDeleteRecord('${rec.id}', '${escapeHtml(rec.name)}')" title="Hapus data" class="text-slate-400 hover:text-rose-600 p-1.5 rounded-lg hover:bg-rose-50 transition">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        // Quick Pick Pekerja Langgeng / Sebelumnya yang belum diabsen hari ini
+        function renderQuickPickWorkers() {
+            const container = document.getElementById('quick-pick-container');
+            const listEl = document.getElementById('quick-pick-list');
+            const todayRecords = getRecordsBySelectedDate();
+            const recordedNames = new Set(todayRecords.map(r => r.name.toLowerCase()));
+
+            const availableWorkers = workersDatabase.filter(w => !recordedNames.has(w.name.toLowerCase())).slice(0, 12);
+
+            if (availableWorkers.length === 0) {
+                container.classList.add('hidden');
+                return;
+            }
+
+            container.classList.remove('hidden');
+            listEl.innerHTML = availableWorkers.map(w => `
+                <button type="button" onclick="quickAddWorker('${escapeHtml(w.name)}')" 
+                    class="text-xs bg-slate-100 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-300 text-slate-700 border border-slate-200 px-2.5 py-1 rounded-lg font-medium flex items-center gap-1 transition">
+                    <i data-lucide="plus" class="w-3 h-3 text-blue-600"></i>
+                    <span>${escapeHtml(w.name)}</span>
+                </button>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        // Autocomplete nama pekerja yang pernah ada
+        function showAutocomplete(query) {
+            const listEl = document.getElementById('autocomplete-list');
+            const q = query.trim().toLowerCase();
+
+            if (!q) {
+                listEl.classList.add('hidden');
+                return;
+            }
+
+            const matches = workersDatabase.filter(w => w.name.toLowerCase().includes(q));
+            if (matches.length === 0) {
+                listEl.classList.add('hidden');
+                return;
+            }
+
+            listEl.innerHTML = matches.map(w => `
+                <div onclick="selectAutocompleteName('${escapeHtml(w.name)}')" class="px-3.5 py-2 hover:bg-blue-50 cursor-pointer flex items-center justify-between border-b border-slate-100 last:border-none">
+                    <div>
+                        <p class="text-sm font-semibold text-slate-800">${escapeHtml(w.name)}</p>
+                        <p class="text-[11px] text-slate-400">Hadir ${w.totalPresent}x • Terakhir: ${formatDateIndo(w.lastDate)}</p>
+                    </div>
+                    <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">${w.category}</span>
+                </div>
+            `).join('');
+            listEl.classList.remove('hidden');
+        }
+
+        function selectAutocompleteName(name) {
+            document.getElementById('worker-name-input').value = name;
+            document.getElementById('autocomplete-list').classList.add('hidden');
+        }
+
+        // Tambah Pekerja (Mendukung 1 nama atau banyak nama dipisah koma)
+        async function handleAddSingleWorker(e) {
+            e.preventDefault();
+            const rawInput = document.getElementById('worker-name-input').value.trim();
+            const status = document.getElementById('worker-status-input').value;
+            const note = document.getElementById('worker-note-input').value.trim();
+            const selectedDate = document.getElementById('selected-date').value;
+
+            if (!rawInput || !selectedDate) return;
+
+            // Cek jika user mengetik beberapa nama dipisah koma
+            const names = rawInput.split(',').map(n => n.trim()).filter(n => n.length > 0);
+            if (names.length > 1) {
+                await addMultipleWorkers(names, status, note);
+                document.getElementById('worker-name-input').value = '';
+                document.getElementById('worker-note-input').value = '';
+                return;
+            }
+
+            const workerName = names[0];
+            // Cek duplikasi pada tanggal yang sama
+            const isDuplicate = attendanceRecords.some(r => r.date === selectedDate && r.name.toLowerCase() === workerName.toLowerCase());
+            if (isDuplicate) {
+                showToast(`⚠️ ${workerName} sudah tercatat pada tanggal ${formatDateIndo(selectedDate)}!`);
+                return;
+            }
+
+            const existingWorker = workersDatabase.find(w => w.name.toLowerCase() === workerName.toLowerCase());
+            const workerId = existingWorker ? existingWorker.id : 'PKJ-' + String(workersDatabase.length + 1).padStart(3, '0');
+
+            const newRecord = {
+                id: 'ABS-' + Date.now(),
+                date: selectedDate,
+                workerId: workerId,
+                name: workerName,
+                status: status,
+                note: note,
+                paymentStatus: getPaymentStatus(status),
+                timestamp: new Date().toISOString()
+            };
+
+            attendanceRecords.push(newRecord);
+            document.getElementById('worker-name-input').value = '';
+            document.getElementById('worker-note-input').value = '';
+            document.getElementById('autocomplete-list').classList.add('hidden');
+
+            await pushActionToBackend({ action: 'addAttendance', record: newRecord });
+            showToast(`Berhasil mencatat ${workerName} (${status})`);
+        }
+
+        async function quickAddWorker(workerName) {
+            const selectedDate = document.getElementById('selected-date').value;
+            const isDuplicate = attendanceRecords.some(r => r.date === selectedDate && r.name.toLowerCase() === workerName.toLowerCase());
+            if (isDuplicate) {
+                showToast(`${workerName} sudah ada di daftar hari ini`);
+                return;
+            }
+
+            const existingWorker = workersDatabase.find(w => w.name.toLowerCase() === workerName.toLowerCase());
+            const newRecord = {
+                id: 'ABS-' + Date.now(),
+                date: selectedDate,
+                workerId: existingWorker ? existingWorker.id : 'PKJ-' + String(workersDatabase.length + 1).padStart(3, '0'),
+                name: workerName,
+                status: 'FULL',
+                note: '',
+                paymentStatus: 'Dibayar',
+                timestamp: new Date().toISOString()
+            };
+
+            attendanceRecords.push(newRecord);
+            await pushActionToBackend({ action: 'addAttendance', record: newRecord });
+            showToast(`${workerName} dicatat FULL`);
+        }
+
+        // Modal Input Banyak Sekaligus
+        function openBulkModal() {
+            document.getElementById('bulk-modal').classList.remove('hidden');
+            document.getElementById('bulk-names-input').focus();
+        }
+
+        function closeBulkModal() {
+            document.getElementById('bulk-modal').classList.add('hidden');
+            document.getElementById('bulk-names-input').value = '';
+        }
+
+        async function processBulkInput() {
+            const raw = document.getElementById('bulk-names-input').value;
+            const status = document.getElementById('bulk-status-input').value;
+            const names = raw.split(/[\n,]+/).map(n => n.trim()).filter(n => n.length > 0);
+
+            if (names.length === 0) {
+                showToast('Masukkan minimal satu nama pekerja.');
+                return;
+            }
+
+            closeBulkModal();
+            await addMultipleWorkers(names, status, '');
+        }
+
+        async function addMultipleWorkers(namesList, status, note) {
+            const selectedDate = document.getElementById('selected-date').value;
+            const addedRecords = [];
+            let skippedCount = 0;
+
+            namesList.forEach((rawName, idx) => {
+                const isDuplicate = attendanceRecords.some(r => r.date === selectedDate && r.name.toLowerCase() === rawName.toLowerCase());
+                if (isDuplicate) {
+                    skippedCount++;
+                    return;
+                }
+
+                const existingWorker = workersDatabase.find(w => w.name.toLowerCase() === rawName.toLowerCase());
+                const newRec = {
+                    id: 'ABS-' + (Date.now() + idx),
+                    date: selectedDate,
+                    workerId: existingWorker ? existingWorker.id : 'PKJ-' + String(workersDatabase.length + addedRecords.length + 1).padStart(3, '0'),
+                    name: rawName,
+                    status: status,
+                    note: note,
+                    paymentStatus: getPaymentStatus(status),
+                    timestamp: new Date().toISOString()
+                };
+                attendanceRecords.push(newRec);
+                addedRecords.push(newRec);
+            });
+
+            if (addedRecords.length > 0) {
+                await pushActionToBackend({ action: 'addBulkAttendance', records: addedRecords });
+                let msg = `${addedRecords.length} pekerja berhasil dicatat.`;
+                if (skippedCount > 0) msg += ` (${skippedCount} nama ganda dilewati)`;
+                showToast(msg);
+            } else {
+                showToast('Semua nama tersebut sudah tercatat pada tanggal ini.');
+            }
+        }
+
+        // Ubah Status Pekerja
+        async function changeWorkerStatus(recordId, newStatus) {
+            const idx = attendanceRecords.findIndex(r => r.id === recordId);
+            if (idx === -1) return;
+
+            attendanceRecords[idx].status = newStatus;
+            attendanceRecords[idx].paymentStatus = getPaymentStatus(newStatus);
+
+            await pushActionToBackend({
+                action: 'updateStatus',
+                id: recordId,
+                status: newStatus,
+                paymentStatus: getPaymentStatus(newStatus)
+            });
+            showToast(`Status ${attendanceRecords[idx].name} diubah menjadi ${newStatus}`);
+        }
+
+        // Hapus Data Absensi
+        function confirmDeleteRecord(recordId, workerName) {
+            document.getElementById('confirm-message').textContent = `Hapus catatan absensi untuk "${workerName}" pada tanggal ini?`;
+            confirmCallback = async () => {
+                attendanceRecords = attendanceRecords.filter(r => r.id !== recordId);
+                await pushActionToBackend({ action: 'deleteAttendance', id: recordId });
+                showToast(`Data absensi ${workerName} dihapus`);
+            };
+            document.getElementById('confirm-modal').classList.remove('hidden');
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirm-modal').classList.add('hidden');
+            confirmCallback = null;
+        }
+
+        // Cetak Laporan Harian
+        function printDailyReport() {
+            const dateVal = document.getElementById('selected-date').value;
+            document.getElementById('print-date-label').textContent = 'Tanggal Kerja: ' + formatDateIndo(dateVal);
+            document.body.classList.remove('printing-payroll');
+            document.body.classList.add('printing-daily');
+            window.print();
+            setTimeout(() => {
+                document.body.classList.remove('printing-daily');
+            }, 500);
+        }
+
+        // ==========================================
+        // TAB 2: DATABASE PEKERJA
+        // ==========================================
+        function renderWorkersTable() {
+            const tbody = document.getElementById('workers-db-tbody');
+            const categoryFilter = document.getElementById('filter-worker-category').value;
+            const searchQuery = document.getElementById('search-worker-db').value.trim().toLowerCase();
+
+            let filtered = workersDatabase;
+            if (categoryFilter !== 'ALL') {
+                filtered = filtered.filter(w => w.category === categoryFilter);
+            }
+            if (searchQuery) {
+                filtered = filtered.filter(w => w.name.toLowerCase().includes(searchQuery));
+            }
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="9" class="py-8 text-center text-slate-400">Tidak ada data pekerja yang sesuai filter.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(w => {
+                let badgeClass = 'bg-amber-100 text-amber-800';
+                if (w.category === 'PEKERJA LANGGENG') badgeClass = 'bg-blue-100 text-blue-800';
+                if (w.category === 'PEKERJA TIDAK AKTIF') badgeClass = 'bg-slate-200 text-slate-700';
+
+                return `
+                    <tr class="hover:bg-slate-50">
+                        <td class="py-3 px-4 font-bold text-slate-800">${escapeHtml(w.name)}</td>
+                        <td class="py-3 px-4"><span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${badgeClass}">${w.category}</span></td>
+                        <td class="py-3 px-4 text-xs text-slate-600">${formatDateIndo(w.firstDate)}</td>
+                        <td class="py-3 px-4 text-xs text-slate-600">${formatDateIndo(w.lastDate)}</td>
+                        <td class="py-3 px-4 text-center font-bold text-slate-700">${w.totalPresent}x</td>
+                        <td class="py-3 px-4 text-center font-semibold text-emerald-600">${w.fullCount}</td>
+                        <td class="py-3 px-4 text-center font-semibold text-rose-600">${w.halfCount}</td>
+                        <td class="py-3 px-4 text-center text-slate-500">${w.absentCount}</td>
+                        <td class="py-3 px-4 text-right">
+                            <button onclick="viewWorkerHistory('${escapeHtml(w.name)}')" class="text-xs text-blue-600 hover:underline font-semibold">Lihat Riwayat</button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function viewWorkerHistory(workerName) {
+            document.getElementById('history-name-filter').value = workerName;
+            document.getElementById('history-month-filter').value = '';
+            switchTab('riwayat');
+        }
+
+        // ==========================================
+        // TAB 3: REKAP PEMBAYARAN & CETAK GAJIAN
+        // ==========================================
+        function saveWageSetting() {
+            const wage = document.getElementById('daily-wage-input').value;
+            localStorage.setItem('absensi_daily_wage', wage);
+        }
+
+        function applyPayrollMonthFilter() {
+            const monthVal = document.getElementById('rekap-month-picker').value;
+            if (!monthVal) return;
+
+            const [year, month] = monthVal.split('-').map(Number);
+            const firstDay = `${monthVal}-01`;
+            const lastDayObj = new Date(year, month, 0);
+            const lastDay = `${monthVal}-${String(lastDayObj.getDate()).padStart(2, '0')}`;
+
+            document.getElementById('rekap-start-date').value = firstDay;
+            document.getElementById('rekap-end-date').value = lastDay;
+            renderPayrollTable();
+        }
+
+        function calculatePayrollData() {
+            const startDate = document.getElementById('rekap-start-date').value;
+            const endDate = document.getElementById('rekap-end-date').value;
+            const dailyWage = Number(document.getElementById('daily-wage-input').value) || 0;
+
+            const filteredRecords = attendanceRecords.filter(r => {
+                if (startDate && r.date < startDate) return false;
+                if (endDate && r.date > endDate) return false;
+                return true;
+            });
+
+            const summaryMap = new Map();
+            filteredRecords.forEach(r => {
+                const key = r.name.trim().toLowerCase();
+                if (!summaryMap.has(key)) {
+                    summaryMap.set(key, {
+                        name: r.name.trim(),
+                        full: 0,
+                        half: 0,
+                        absent: 0
+                    });
+                }
+                const item = summaryMap.get(key);
+                if (r.status === 'FULL') item.full++;
+                else if (r.status === 'SETENGAH HARI') item.half++;
+                else if (r.status === 'ABSEN') item.absent++;
+            });
+
+            const rows = Array.from(summaryMap.values()).map(item => {
+                const paidDays = item.full; // Aturan: hanya FULL yang dibayar
+                const totalPay = paidDays * dailyWage;
+                return {
+                    ...item,
+                    paidDays,
+                    dailyWage,
+                    totalPay
+                };
+            });
+
+            rows.sort((a, b) => b.totalPay - a.totalPay || a.name.localeCompare(b.name));
+            return rows;
+        }
+
+        function renderPayrollTable() {
+            const tbody = document.getElementById('payroll-tbody');
+            const tfoot = document.getElementById('payroll-tfoot');
+            const rows = calculatePayrollData();
+            let grandTotal = 0;
+            let totalFullDays = 0;
+            let totalHalfDays = 0;
+            let totalAbsentDays = 0;
+
+            if (rows.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="9" class="py-8 text-center text-slate-400">Tidak ada data absensi pada periode tanggal yang dipilih.</td></tr>`;
+                tfoot.innerHTML = '';
+                document.getElementById('total-payroll-amount').textContent = 'Rp 0';
+                return;
+            }
+
+            tbody.innerHTML = rows.map((r, index) => {
+                grandTotal += r.totalPay;
+                totalFullDays += r.full;
+                totalHalfDays += r.half;
+                totalAbsentDays += r.absent;
+
+                return `
+                    <tr class="hover:bg-slate-50">
+                        <td class="py-3 px-3 text-center text-slate-500 font-medium">${index + 1}</td>
+                        <td class="py-3 px-4 font-bold text-slate-800">${escapeHtml(r.name)}</td>
+                        <td class="py-3 px-3 text-center font-semibold text-emerald-600">${r.full}</td>
+                        <td class="py-3 px-3 text-center font-semibold text-rose-600">${r.half}</td>
+                        <td class="py-3 px-3 text-center text-slate-500">${r.absent}</td>
+                        <td class="py-3 px-3 text-center font-bold bg-blue-50/40 text-blue-700">${r.paidDays} hari</td>
+                        <td class="py-3 px-4 text-right text-slate-600 text-xs">${formatRupiah(r.dailyWage)}</td>
+                        <td class="py-3 px-4 text-right font-bold bg-emerald-50/40 text-emerald-700">${formatRupiah(r.totalPay)}</td>
+                        <td class="py-3 px-4 hidden print:table-cell text-center text-slate-400 text-[10px]">( .................... )</td>
+                    </tr>
+                `;
+            }).join('');
+
+            tfoot.innerHTML = `
+                <tr>
+                    <td colspan="2" class="py-3 px-4 text-right uppercase text-xs tracking-wider">Total Keseluruhan</td>
+                    <td class="py-3 px-3 text-center text-emerald-700">${totalFullDays}</td>
+                    <td class="py-3 px-3 text-center text-rose-700">${totalHalfDays}</td>
+                    <td class="py-3 px-3 text-center text-slate-600">${totalAbsentDays}</td>
+                    <td class="py-3 px-3 text-center text-blue-800">${totalFullDays} hari</td>
+                    <td class="py-3 px-4"></td>
+                    <td class="py-3 px-4 text-right text-emerald-800 text-base">${formatRupiah(grandTotal)}</td>
+                    <td class="py-3 px-4 hidden print:table-cell"></td>
+                </tr>
+            `;
+
+            document.getElementById('total-payroll-amount').textContent = formatRupiah(grandTotal);
+        }
+
+        function printPayrollReport() {
+            const rows = calculatePayrollData();
+            if (rows.length === 0) {
+                showToast('Tidak ada data gajian pada periode ini untuk dicetak.');
+                return;
+            }
+
+            const startDate = document.getElementById('rekap-start-date').value;
+            const endDate = document.getElementById('rekap-end-date').value;
+            const monthVal = document.getElementById('rekap-month-picker').value;
+            const dailyWage = Number(document.getElementById('daily-wage-input').value) || 0;
+            const paidWorkersCount = rows.filter(r => r.paidDays > 0).length;
+
+            let periodLabel = `${formatDateIndo(startDate)} s/d ${formatDateIndo(endDate)}`;
+            if (monthVal) {
+                periodLabel += ` (Bulan ${formatMonthIndo(monthVal)})`;
+            }
+
+            document.getElementById('print-payroll-period').textContent = `Periode Gajian: ${periodLabel}`;
+            document.getElementById('print-payroll-wage').textContent = `Standar Upah Harian (Status FULL): ${formatRupiah(dailyWage)} / hari`;
+            document.getElementById('print-payroll-generated').textContent = `Dicetak: ${formatDateIndo(getTodayLocal())}`;
+            document.getElementById('print-payroll-summary-count').textContent = `Pekerja Menerima Gaji: ${paidWorkersCount} dari ${rows.length} Orang`;
+
+            document.body.classList.remove('printing-daily');
+            document.body.classList.add('printing-payroll');
+            window.print();
+            setTimeout(() => {
+                document.body.classList.remove('printing-payroll');
+            }, 500);
+        }
+
+        function exportPayroll(format) {
+            const rows = calculatePayrollData();
+            if (rows.length === 0) {
+                showToast('Tidak ada data untuk di-export.');
+                return;
+            }
+
+            const startDate = document.getElementById('rekap-start-date').value || 'Awal';
+            const endDate = document.getElementById('rekap-end-date').value || 'Akhir';
+
+            const exportData = rows.map((r, idx) => ({
+                'No': idx + 1,
+                'Nama Pekerja': r.name,
+                'Total FULL': r.full,
+                'Total SETENGAH HARI': r.half,
+                'Total ABSEN': r.absent,
+                'Total Hari Dibayar': r.paidDays,
+                'Upah Per Hari (Rp)': r.dailyWage,
+                'Total Pembayaran (Rp)': r.totalPay
+            }));
+
+            const ws = XLSX.utils.json_to_sheet(exportData);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Rekap Pembayaran');
+
+            const fileName = `Rekap_Gaji_Pekerja_${startDate}_sd_${endDate}.${format}`;
+            XLSX.writeFile(wb, fileName);
+            showToast(`File ${fileName} berhasil diunduh!`);
+        }
+
+        // ==========================================
+        // TAB 4: RIWAYAT ABSENSI
+        // ==========================================
+        function renderHistoryTable() {
+            const tbody = document.getElementById('history-tbody');
+            const monthFilter = document.getElementById('history-month-filter').value;
+            const nameFilter = document.getElementById('history-name-filter').value.trim().toLowerCase();
+
+            let filtered = [...attendanceRecords];
+            if (monthFilter) {
+                filtered = filtered.filter(r => r.date.startsWith(monthFilter));
+            }
+            if (nameFilter) {
+                filtered = filtered.filter(r => r.name.toLowerCase().includes(nameFilter));
+            }
+
+            // Urutkan dari tanggal terbaru
+            filtered.sort((a, b) => b.date.localeCompare(a.date));
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-400">Tidak ada riwayat absensi yang cocok.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(r => {
+                let statusBadge = `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700">FULL</span>`;
+                if (r.status === 'SETENGAH HARI') statusBadge = `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-700">SETENGAH HARI</span>`;
+                if (r.status === 'ABSEN') statusBadge = `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-200 text-slate-700">ABSEN</span>`;
+
+                return `
+                    <tr class="hover:bg-slate-50">
+                        <td class="py-3 px-4 text-xs font-medium text-slate-600">${formatDateIndo(r.date)}</td>
+                        <td class="py-3 px-4 font-bold text-slate-800">${escapeHtml(r.name)}</td>
+                        <td class="py-3 px-4">${statusBadge}</td>
+                        <td class="py-3 px-4 text-xs font-semibold ${r.status === 'FULL' ? 'text-emerald-600' : 'text-slate-500'}">${r.paymentStatus}</td>
+                        <td class="py-3 px-4 text-xs text-slate-500">${escapeHtml(r.note || '-')}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // ==========================================
+        // PENGATURAN GOOGLE SHEETS & DEMO RESET
+        // ==========================================
+        function openSettingsModal() {
+            document.getElementById('gas-url-input').value = GAS_URL;
+            document.getElementById('admin-passcode-input').value = ADMIN_PASSCODE;
+            document.getElementById('settings-modal').classList.remove('hidden');
+        }
+
+        function closeSettingsModal() {
+            document.getElementById('settings-modal').classList.add('hidden');
+        }
+
+        function saveGasUrl() {
+            const url = document.getElementById('gas-url-input').value.trim();
+            const newPasscode = document.getElementById('admin-passcode-input').value.trim();
+
+            GAS_URL = url;
+            localStorage.setItem('absensi_gas_url', url);
+
+            if (newPasscode) {
+                ADMIN_PASSCODE = newPasscode;
+                localStorage.setItem('absensi_admin_passcode', newPasscode);
+            }
+
+            updateConnectionUI();
+            closeSettingsModal();
+            loadAllData();
+            showToast('Pengaturan koneksi & kode akses berhasil disimpan');
+        }
+
+        function resetDemoData() {
+            localStorage.removeItem('absensi_records_demo');
+            closeSettingsModal();
+            if (!GAS_URL) {
+                loadLocalData();
+                showToast('Data demo lokal direset ke contoh awal');
+            }
+        }
+
+        function escapeHtml(text) {
+            if (!text) return '';
+            return String(text)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+    </script>
+</body>
+</html>
