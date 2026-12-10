@@ -43,6 +43,11 @@
             body.printing-daily #print-area * {
                 visibility: visible;
             }
+            body.printing-daily #print-area .no-print,
+            body.printing-daily #print-area .no-print * {
+                display: none !important;
+                visibility: hidden !important;
+            }
             body.printing-daily #print-area {
                 position: absolute;
                 left: 0;
@@ -54,6 +59,11 @@
             body.printing-payroll #payroll-print-area * {
                 visibility: visible;
             }
+            body.printing-payroll #payroll-print-area .no-print,
+            body.printing-payroll #payroll-print-area .no-print * {
+                display: none !important;
+                visibility: hidden !important;
+            }
             body.printing-payroll #payroll-print-area {
                 position: absolute;
                 left: 0;
@@ -64,6 +74,11 @@
             body.printing-history #history-print-area,
             body.printing-history #history-print-area * {
                 visibility: visible;
+            }
+            body.printing-history #history-print-area .no-print,
+            body.printing-history #history-print-area .no-print * {
+                display: none !important;
+                visibility: hidden !important;
             }
             body.printing-history #history-print-area {
                 position: absolute;
@@ -95,10 +110,16 @@
     <div id="login-screen" class="fixed inset-0 bg-slate-900/95 backdrop-blur-sm z-50 flex items-center justify-center p-4 no-print">
         <div class="bg-white rounded-3xl max-w-sm w-full p-7 shadow-2xl space-y-6 border border-slate-100">
             <div class="text-center space-y-2">
-                <div class="bg-blue-600 text-white w-14 h-14 rounded-2xl flex items-center justify-center mx-auto shadow-md shadow-blue-600/30">
-                    <i data-lucide="lock" class="w-7 h-7"></i>
+                <div class="w-16 h-16 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-center mx-auto shadow-sm overflow-hidden p-1.5">
+                    <img src="https://drive.google.com/thumbnail?id=1KP_OZ0HTMxBBpaUBlIdYhSTVp1HzW8X6&sz=w400" 
+                         alt="Logo PT Adhikara Talenta Bangsa" 
+                         class="w-full h-full object-contain rounded-xl"
+                         onerror="this.onerror=null; this.src='https://placehold.co/120x120/2563eb/ffffff?text=ATB';">
                 </div>
-                <h2 class="text-xl font-bold text-slate-800 pt-1">Login Admin</h2>
+                <div class="pt-1">
+                    <p class="text-[11px] font-bold uppercase tracking-wider text-blue-600">PT Adhikara Talenta Bangsa</p>
+                    <h2 class="text-xl font-bold text-slate-800">Login Admin</h2>
+                </div>
                 <p class="text-xs text-slate-500">Masukkan kode akses untuk mengelola absensi & pembayaran pekerja harian.</p>
             </div>
 
@@ -112,7 +133,7 @@
                             <i data-lucide="eye" id="eye-icon" class="w-4 h-4"></i>
                         </button>
                     </div>
-                    <p id="login-error" class="hidden text-xs text-rose-600 font-medium mt-1.5">⚠️ Kode akses salah! Gunakan: <strong>admin</strong></p>
+                    <p id="login-error" class="hidden text-xs text-rose-600 font-medium mt-1.5">⚠️ Kode akses salah! Silakan periksa kembali.</p>
                 </div>
 
                 <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm py-3 rounded-xl shadow-md shadow-blue-600/20 flex items-center justify-center gap-2 transition">
@@ -120,23 +141,23 @@
                     <span>Masuk ke Aplikasi</span>
                 </button>
             </form>
-
-            <div class="bg-blue-50/70 border border-blue-100 rounded-xl p-3 text-center">
-                <p class="text-[11px] text-slate-600">Akses default: <span class="font-mono font-bold text-blue-700 bg-white px-1.5 py-0.5 rounded border border-blue-200">admin</span></p>
-            </div>
         </div>
     </div>
 
     <!-- Navbar / Header -->
     <header class="bg-blue-600 text-white shadow-md sticky top-0 z-30 no-print">
         <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2.5">
-                <div class="bg-white/20 p-2 rounded-lg">
-                    <i data-lucide="clipboard-check" class="w-6 h-6 text-white"></i>
+            <div class="flex items-center gap-3">
+                <div class="bg-white p-1 rounded-xl w-11 h-11 flex items-center justify-center shadow-xs overflow-hidden shrink-0">
+                    <img src="https://drive.google.com/thumbnail?id=1KP_OZ0HTMxBBpaUBlIdYhSTVp1HzW8X6&sz=w400" 
+                         alt="Logo PT Adhikara Talenta Bangsa" 
+                         class="w-full h-full object-contain rounded-lg"
+                         onerror="this.onerror=null; this.src='https://placehold.co/100x100/2563eb/ffffff?text=ATB';">
                 </div>
                 <div>
-                    <h1 class="font-bold text-lg leading-tight">Absensi Pekerja Harian</h1>
-                    <p class="text-xs text-blue-100" id="connection-status">Mode Demo (Penyimpanan Lokal)</p>
+                    <p class="text-[11px] font-bold uppercase tracking-wider text-blue-100 leading-none mb-0.5">PT Adhikara Talenta Bangsa</p>
+                    <h1 class="font-bold text-base sm:text-lg leading-tight">Absensi Pekerja Harian</h1>
+                    <p class="text-[11px] text-blue-100/90" id="connection-status">Mode Demo (Penyimpanan Lokal)</p>
                 </div>
             </div>
             
@@ -225,62 +246,57 @@
 
             <!-- Area Cetak / Dashboard Harian -->
             <div id="print-area" class="space-y-6">
-                <div class="hidden print:block mb-4 border-b pb-2">
-                    <h2 class="text-xl font-bold">Laporan Absensi Pekerja Harian</h2>
-                    <p class="text-sm text-slate-600" id="print-date-label">Tanggal: -</p>
+                <div class="hidden print:flex items-center justify-between mb-4 border-b-2 border-slate-800 pb-3">
+                    <div class="flex items-center gap-3">
+                        <img src="https://drive.google.com/thumbnail?id=1KP_OZ0HTMxBBpaUBlIdYhSTVp1HzW8X6&sz=w400" 
+                             alt="Logo PT Adhikara Talenta Bangsa" 
+                             class="w-12 h-12 object-contain"
+                             onerror="this.onerror=null; this.src='https://placehold.co/100x100/2563eb/ffffff?text=ATB';">
+                        <div>
+                            <p class="text-xs font-bold uppercase tracking-wider text-blue-700">PT Adhikara Talenta Bangsa</p>
+                            <h2 class="text-lg font-bold text-slate-900">Laporan Absensi Pekerja Harian</h2>
+                            <p class="text-xs text-slate-600" id="print-date-label">Tanggal: -</p>
+                        </div>
+                    </div>
+                    <div class="text-right text-[11px] text-slate-500">
+                        <p>Dokumen Resmi Absensi</p>
+                    </div>
                 </div>
 
                 <!-- Kartu Statistik Ringkasan -->
                 <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-                    <!-- Total Datang -->
-                    <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-sm">
+                    <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80">
                         <p class="text-xs font-medium text-slate-500">Total Datang</p>
-                        <p class="text-2xl font-bold text-blue-600 mt-1" id="stat-datang">0 <span class="text-xs font-normal text-slate-500">org</span></p>
-                        <p class="text-[11px] text-slate-400 mt-0.5">Full + Setengah Hari</p>
+                        <p class="text-2xl font-bold text-slate-800 mt-1" id="stat-datang">0 <span class="text-xs font-normal text-slate-500">org</span></p>
                     </div>
-
-                    <!-- Kerja FULL -->
-                    <div class="bg-emerald-50/70 p-3.5 rounded-2xl border border-emerald-200 shadow-sm">
+                    <div class="bg-emerald-50/70 p-4 rounded-2xl shadow-sm border border-emerald-200">
                         <p class="text-xs font-semibold text-emerald-700">Kerja FULL</p>
-                        <p class="text-2xl font-bold text-emerald-600 mt-1" id="stat-full">0 <span class="text-xs font-normal text-emerald-600">org</span></p>
-                        <p class="text-[11px] text-emerald-600/80 mt-0.5">Sehari penuh</p>
+                        <p class="text-2xl font-bold text-emerald-700 mt-1" id="stat-full">0 <span class="text-xs font-normal text-emerald-600">org</span></p>
                     </div>
-
-                    <!-- Setengah Hari -->
-                    <div class="bg-rose-50/70 p-3.5 rounded-2xl border border-rose-200 shadow-sm">
+                    <div class="bg-rose-50/70 p-4 rounded-2xl shadow-sm border border-rose-200">
                         <p class="text-xs font-semibold text-rose-700">Setengah Hari</p>
-                        <p class="text-2xl font-bold text-rose-600 mt-1" id="stat-setengah">0 <span class="text-xs font-normal text-rose-600">org</span></p>
-                        <p class="text-[11px] text-rose-600/80 mt-0.5">Tidak selesai 1 hari</p>
+                        <p class="text-2xl font-bold text-rose-700 mt-1" id="stat-setengah">0 <span class="text-xs font-normal text-rose-600">org</span></p>
                     </div>
-
-                    <!-- Tidak Hadir / Absen -->
-                    <div class="bg-slate-100/80 p-3.5 rounded-2xl border border-slate-200 shadow-sm">
-                        <p class="text-xs font-semibold text-slate-600">Tidak Hadir</p>
+                    <div class="bg-slate-100/80 p-4 rounded-2xl shadow-sm border border-slate-200">
+                        <p class="text-xs font-medium text-slate-600">Tidak Hadir</p>
                         <p class="text-2xl font-bold text-slate-700 mt-1" id="stat-absen">0 <span class="text-xs font-normal text-slate-500">org</span></p>
-                        <p class="text-[11px] text-slate-500 mt-0.5">Status Absen</p>
                     </div>
-
-                    <!-- Total Dibayar -->
-                    <div class="bg-blue-600 text-white p-3.5 rounded-2xl shadow-sm">
-                        <p class="text-xs font-medium text-blue-100">Berhak Dibayar</p>
+                    <div class="bg-blue-600 text-white p-4 rounded-2xl shadow-sm">
+                        <p class="text-xs font-medium text-blue-100">Total Dibayar</p>
                         <p class="text-2xl font-bold mt-1" id="stat-dibayar">0 <span class="text-xs font-normal text-blue-200">org</span></p>
-                        <p class="text-[11px] text-blue-200 mt-0.5">Hanya status FULL</p>
                     </div>
-
-                    <!-- Total Tidak Dibayar -->
-                    <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-sm">
+                    <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80">
                         <p class="text-xs font-medium text-slate-500">Tidak Dibayar</p>
                         <p class="text-2xl font-bold text-slate-700 mt-1" id="stat-tidak-dibayar">0 <span class="text-xs font-normal text-slate-500">org</span></p>
-                        <p class="text-[11px] text-slate-400 mt-0.5">Setengah Hari + Absen</p>
                     </div>
                 </div>
 
-                <!-- Form Input Pekerja (Disembunyikan saat print) -->
-                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80 no-print space-y-4">
-                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <!-- Form Input Absensi Harian -->
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80 space-y-4 no-print">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
                         <div>
                             <h2 class="font-bold text-base text-slate-800">Catat Pekerja Hari Ini</h2>
-                            <p class="text-xs text-slate-500">Ketik nama baru atau pilih dari nama yang pernah bekerja. Bisa langsung banyak nama dipisah koma/baris baru.</p>
+                            <p class="text-xs text-slate-500">Ketik nama baru atau pilih nama yang sudah pernah datang.</p>
                         </div>
                         <button onclick="openBulkModal()" class="text-xs bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 transition">
                             <i data-lucide="users-round" class="w-4 h-4"></i>
@@ -533,13 +549,20 @@
                 <div id="payroll-print-area" class="space-y-4">
                     <!-- Kop Dokumen (Muncul Saat Print / PDF) -->
                     <div class="hidden print:block border-b-2 border-slate-800 pb-3 mb-4">
-                        <div class="flex justify-between items-start">
-                            <div>
-                                <h1 class="text-xl font-bold uppercase tracking-wide text-slate-900">DAFTAR PEMBAYARAN GAJI PEKERJA HARIAN</h1>
-                                <p class="text-xs text-slate-600 mt-1" id="print-payroll-period">Periode: -</p>
-                                <p class="text-xs text-slate-600" id="print-payroll-wage">Standar Upah Harian (FULL): Rp 0 / hari</p>
+                        <div class="flex justify-between items-start gap-4">
+                            <div class="flex items-center gap-3">
+                                <img src="https://drive.google.com/thumbnail?id=1KP_OZ0HTMxBBpaUBlIdYhSTVp1HzW8X6&sz=w400" 
+                                     alt="Logo PT Adhikara Talenta Bangsa" 
+                                     class="w-14 h-14 object-contain shrink-0"
+                                     onerror="this.onerror=null; this.src='https://placehold.co/100x100/2563eb/ffffff?text=ATB';">
+                                <div>
+                                    <p class="text-xs font-bold uppercase tracking-wider text-blue-700">PT Adhikara Talenta Bangsa</p>
+                                    <h1 class="text-lg font-bold uppercase tracking-wide text-slate-900">DAFTAR PEMBAYARAN GAJI PEKERJA HARIAN</h1>
+                                    <p class="text-xs text-slate-600 mt-0.5" id="print-payroll-period">Periode: -</p>
+                                    <p class="text-xs text-slate-600" id="print-payroll-wage">Standar Upah Harian (FULL): Rp 0 / hari</p>
+                                </div>
                             </div>
-                            <div class="text-right text-xs text-slate-500">
+                            <div class="text-right text-xs text-slate-500 shrink-0">
                                 <p id="print-payroll-generated">Dicetak: -</p>
                                 <p class="font-semibold text-slate-700 mt-1" id="print-payroll-summary-count">Total Penerima Gaji: 0 Orang</p>
                             </div>
@@ -580,8 +603,9 @@
                             </ul>
                         </div>
                         <div class="text-center">
-                            <p>Mengetahui / Admin Keuangan,</p>
-                            <div class="h-16"></div>
+                            <p class="font-semibold text-slate-800">PT Adhikara Talenta Bangsa</p>
+                            <p class="text-[11px] text-slate-500">Mengetahui / Admin Keuangan,</p>
+                            <div class="h-14"></div>
                             <p class="font-bold underline">( ........................................ )</p>
                         </div>
                     </div>
@@ -636,12 +660,19 @@
                 <!-- Area Khusus Cetak Laporan Riwayat -->
                 <div id="history-print-area" class="space-y-3">
                     <div class="hidden print:block border-b-2 border-slate-800 pb-3 mb-4">
-                        <div class="flex justify-between items-start">
-                            <div>
-                                <h1 class="text-xl font-bold uppercase tracking-wide text-slate-900">LAPORAN RIWAYAT ABSENSI PEKERJA HARIAN</h1>
-                                <p class="text-xs text-slate-600 mt-1" id="print-history-filter-info">Filter: Semua Data</p>
+                        <div class="flex justify-between items-start gap-4">
+                            <div class="flex items-center gap-3">
+                                <img src="https://drive.google.com/thumbnail?id=1KP_OZ0HTMxBBpaUBlIdYhSTVp1HzW8X6&sz=w400" 
+                                     alt="Logo PT Adhikara Talenta Bangsa" 
+                                     class="w-12 h-12 object-contain shrink-0"
+                                     onerror="this.onerror=null; this.src='https://placehold.co/100x100/2563eb/ffffff?text=ATB';">
+                                <div>
+                                    <p class="text-xs font-bold uppercase tracking-wider text-blue-700">PT Adhikara Talenta Bangsa</p>
+                                    <h1 class="text-lg font-bold uppercase tracking-wide text-slate-900">LAPORAN RIWAYAT ABSENSI PEKERJA HARIAN</h1>
+                                    <p class="text-xs text-slate-600 mt-0.5" id="print-history-filter-info">Filter: Semua Data</p>
+                                </div>
                             </div>
-                            <div class="text-right text-xs text-slate-500">
+                            <div class="text-right text-xs text-slate-500 shrink-0">
                                 <p id="print-history-generated">Dicetak: -</p>
                                 <p class="font-semibold text-slate-700 mt-1" id="print-history-total-count">Total Catatan: 0</p>
                             </div>
