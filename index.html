@@ -61,6 +61,17 @@
                 width: 100%;
                 padding: 12px;
             }
+            body.printing-history #history-print-area,
+            body.printing-history #history-print-area * {
+                visibility: visible;
+            }
+            body.printing-history #history-print-area {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                padding: 12px;
+            }
             .no-print {
                 display: none !important;
             }
@@ -362,7 +373,7 @@
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <h2 class="font-bold text-lg text-slate-800">Database Pekerja Fleksibel</h2>
-                        <p class="text-xs text-slate-500">Daftar seluruh nama yang pernah tercatat. Kategori diperbarui otomatis berdasarkan frekuensi kehadiran.</p>
+                        <p class="text-xs text-slate-500">Daftar seluruh nama yang pernah tercatat. Atur periode hari kerja & klik tombol status untuk menyaring daftar pekerja.</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                         <select id="filter-worker-category" onchange="renderWorkersTable()" class="bg-slate-50 border border-slate-300 text-slate-700 text-xs rounded-xl px-3 py-2 font-medium">
@@ -388,6 +399,63 @@
                     <div class="bg-slate-100 border border-slate-200 p-3 rounded-xl">
                         <span class="font-bold text-slate-700 block mb-0.5">⚪ PEKERJA TIDAK AKTIF</span>
                         <span class="text-slate-600">Tidak pernah tercatat hadir lagi lebih dari 14 hari terakhir.</span>
+                    </div>
+                </div>
+
+                <!-- Pengaturan Filter Hari Kerja & 3 Button Status Pekerja -->
+                <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <label class="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                                <i data-lucide="calendar-range" class="w-4 h-4 text-blue-600"></i>
+                                <span>Filter Hari Kerja:</span>
+                            </label>
+                            <select id="db-days-preset" onchange="handleDbDaysPresetChange()" class="bg-white border border-slate-300 text-slate-700 text-xs rounded-xl px-3 py-2 font-semibold">
+                                <option value="ALL">Semua Hari Kerja</option>
+                                <option value="7">7 Hari Kerja Terakhir</option>
+                                <option value="14">14 Hari Kerja Terakhir</option>
+                                <option value="30">30 Hari Kerja Terakhir</option>
+                                <option value="CUSTOM">Pilih Rentang Tanggal...</option>
+                            </select>
+                            <div id="db-custom-date-box" class="hidden flex flex-wrap items-center gap-1.5">
+                                <input type="date" id="db-start-date" onchange="renderWorkersTable()" class="bg-white border border-slate-300 text-xs rounded-xl px-2.5 py-1.5">
+                                <span class="text-xs text-slate-400">s/d</span>
+                                <input type="date" id="db-end-date" onchange="renderWorkersTable()" class="bg-white border border-slate-300 text-xs rounded-xl px-2.5 py-1.5">
+                            </div>
+                        </div>
+                        <button type="button" id="btn-reset-db-status" onclick="setDbStatusFilter('ALL')" class="hidden text-xs text-blue-600 hover:underline font-semibold">
+                            ✕ Tampilkan Semua Status
+                        </button>
+                    </div>
+
+                    <!-- 3 Button Interaktif Jumlah Pekerja per Status -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <button type="button" id="btn-db-status-full" onclick="setDbStatusFilter('FULL')"
+                            class="db-status-btn flex items-center justify-between p-3 rounded-xl border border-emerald-200 bg-emerald-50/80 hover:bg-emerald-100/80 text-left transition">
+                            <div>
+                                <span class="text-xs font-bold text-emerald-800 block">🟢 Bekerja FULL</span>
+                                <span class="text-[11px] text-emerald-600">Klik untuk lihat daftar orangnya</span>
+                            </div>
+                            <span class="text-xl font-bold text-emerald-700" id="db-count-full">0 <span class="text-xs font-normal">org</span></span>
+                        </button>
+
+                        <button type="button" id="btn-db-status-half" onclick="setDbStatusFilter('SETENGAH HARI')"
+                            class="db-status-btn flex items-center justify-between p-3 rounded-xl border border-rose-200 bg-rose-50/80 hover:bg-rose-100/80 text-left transition">
+                            <div>
+                                <span class="text-xs font-bold text-rose-800 block">🔴 Bekerja Setengah Hari</span>
+                                <span class="text-[11px] text-rose-600">Klik untuk lihat daftar orangnya</span>
+                            </div>
+                            <span class="text-xl font-bold text-rose-700" id="db-count-half">0 <span class="text-xs font-normal">org</span></span>
+                        </button>
+
+                        <button type="button" id="btn-db-status-absen" onclick="setDbStatusFilter('ABSEN')"
+                            class="db-status-btn flex items-center justify-between p-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-left transition">
+                            <div>
+                                <span class="text-xs font-bold text-slate-700 block">⚪ Tidak Hadir / Absen</span>
+                                <span class="text-[11px] text-slate-500">Klik untuk lihat daftar orangnya</span>
+                            </div>
+                            <span class="text-xl font-bold text-slate-700" id="db-count-absen">0 <span class="text-xs font-normal">org</span></span>
+                        </button>
                     </div>
                 </div>
 
@@ -526,32 +594,77 @@
         <!-- ========================================== -->
         <section id="tab-riwayat" class="tab-content hidden space-y-5">
             <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80 space-y-4">
-                <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4 no-print">
                     <div>
                         <h2 class="font-bold text-lg text-slate-800">Riwayat Catatan Absensi</h2>
-                        <p class="text-xs text-slate-500">Telusuri seluruh log absensi berdasarkan nama pekerja atau bulan tertentu.</p>
+                        <p class="text-xs text-slate-500">Telusuri, cetak PDF, atau export seluruh log absensi pekerja ke Excel / CSV.</p>
                     </div>
-                    <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-                        <input type="month" id="history-month-filter" onchange="renderHistoryTable()" class="bg-slate-50 border border-slate-300 text-xs rounded-xl px-3 py-2">
-                        <input type="text" id="history-name-filter" oninput="renderHistoryTable()" placeholder="Cari nama pekerja..." class="bg-slate-50 border border-slate-300 text-xs rounded-xl px-3 py-2 w-full sm:w-48">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button onclick="printHistoryReport()" class="bg-blue-600 hover:bg-blue-700 text-white px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-xs transition">
+                            <i data-lucide="printer" class="w-4 h-4"></i> Cetak Riwayat (PDF / Print)
+                        </button>
+                        <button onclick="exportHistory('xlsx')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition">
+                            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Excel
+                        </button>
+                        <button onclick="exportHistory('csv')" class="bg-slate-700 hover:bg-slate-800 text-white px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition">
+                            <i data-lucide="download" class="w-4 h-4"></i> CSV
+                        </button>
                     </div>
                 </div>
 
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left border-collapse">
-                        <thead>
-                            <tr class="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-200">
-                                <th class="py-3 px-4 font-semibold">Tanggal</th>
-                                <th class="py-3 px-4 font-semibold">Nama Pekerja</th>
-                                <th class="py-3 px-4 font-semibold">Status</th>
-                                <th class="py-3 px-4 font-semibold">Pembayaran</th>
-                                <th class="py-3 px-4 font-semibold">Keterangan</th>
-                            </tr>
-                        </thead>
-                        <tbody id="history-tbody" class="divide-y divide-slate-100 text-sm">
-                            <!-- Diisi via JS -->
-                        </tbody>
-                    </table>
+                <!-- Bar Filter Riwayat -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200/70 no-print">
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Filter Bulan</label>
+                        <input type="month" id="history-month-filter" onchange="renderHistoryTable()" class="w-full bg-white border border-slate-300 text-xs rounded-xl px-3 py-2">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Filter Status Kerja</label>
+                        <select id="history-status-filter" onchange="renderHistoryTable()" class="w-full bg-white border border-slate-300 text-xs rounded-xl px-3 py-2 font-medium">
+                            <option value="ALL">Semua Status</option>
+                            <option value="FULL">🟢 FULL (Dibayar)</option>
+                            <option value="SETENGAH HARI">🔴 SETENGAH HARI</option>
+                            <option value="ABSEN">⚪ ABSEN</option>
+                        </select>
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Cari Nama Pekerja</label>
+                        <input type="text" id="history-name-filter" oninput="renderHistoryTable()" placeholder="Ketik nama pekerja..." class="w-full bg-white border border-slate-300 text-xs rounded-xl px-3 py-2">
+                    </div>
+                </div>
+
+                <!-- Area Khusus Cetak Laporan Riwayat -->
+                <div id="history-print-area" class="space-y-3">
+                    <div class="hidden print:block border-b-2 border-slate-800 pb-3 mb-4">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <h1 class="text-xl font-bold uppercase tracking-wide text-slate-900">LAPORAN RIWAYAT ABSENSI PEKERJA HARIAN</h1>
+                                <p class="text-xs text-slate-600 mt-1" id="print-history-filter-info">Filter: Semua Data</p>
+                            </div>
+                            <div class="text-right text-xs text-slate-500">
+                                <p id="print-history-generated">Dicetak: -</p>
+                                <p class="font-semibold text-slate-700 mt-1" id="print-history-total-count">Total Catatan: 0</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-200">
+                                    <th class="py-3 px-3 font-semibold w-10 text-center">No</th>
+                                    <th class="py-3 px-4 font-semibold">Tanggal</th>
+                                    <th class="py-3 px-4 font-semibold">Nama Pekerja</th>
+                                    <th class="py-3 px-4 font-semibold">Status</th>
+                                    <th class="py-3 px-4 font-semibold">Pembayaran</th>
+                                    <th class="py-3 px-4 font-semibold">Keterangan</th>
+                                </tr>
+                            </thead>
+                            <tbody id="history-tbody" class="divide-y divide-slate-100 text-sm">
+                                <!-- Diisi via JS -->
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
         </section>
@@ -671,7 +784,7 @@
         let attendanceRecords = []; // Format: { id, date, workerId, name, status, note, paymentStatus, timestamp }
         let workersDatabase = [];   // Dihitung dinamis dari attendanceRecords
         let confirmCallback = null;
-
+        let dbStatusFilter = 'ALL'; // Filter aktif dari 3 tombol di Database Pekerja
         // ==========================================
         // INISIALISASI HALAMAN
         // ==========================================
@@ -1366,7 +1479,7 @@
         function printDailyReport() {
             const dateVal = document.getElementById('selected-date').value;
             document.getElementById('print-date-label').textContent = 'Tanggal Kerja: ' + formatDateIndo(dateVal);
-            document.body.classList.remove('printing-payroll');
+            document.body.classList.remove('printing-payroll', 'printing-history');
             document.body.classList.add('printing-daily');
             window.print();
             setTimeout(() => {
@@ -1375,23 +1488,148 @@
         }
 
         // ==========================================
-        // TAB 2: DATABASE PEKERJA
+        // TAB 2: DATABASE PEKERJA & FILTER HARI KERJA
         // ==========================================
+        function handleDbDaysPresetChange() {
+            const preset = document.getElementById('db-days-preset').value;
+            const customBox = document.getElementById('db-custom-date-box');
+            if (preset === 'CUSTOM') {
+                customBox.classList.remove('hidden');
+                if (!document.getElementById('db-start-date').value) {
+                    const today = getTodayLocal();
+                    document.getElementById('db-start-date').value = today;
+                    document.getElementById('db-end-date').value = today;
+                }
+            } else {
+                customBox.classList.add('hidden');
+            }
+            renderWorkersTable();
+        }
+
+        function setDbStatusFilter(status) {
+            if (dbStatusFilter === status && status !== 'ALL') {
+                dbStatusFilter = 'ALL';
+            } else {
+                dbStatusFilter = status;
+            }
+            renderWorkersTable();
+        }
+
+        function getFilteredWorkersByWorkDays() {
+            const preset = document.getElementById('db-days-preset').value;
+            let startDate = '';
+            let endDate = '';
+
+            if (preset === '7' || preset === '14' || preset === '30') {
+                const days = parseInt(preset, 10);
+                const now = new Date();
+                endDate = getTodayLocal();
+                const past = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (days - 1));
+                startDate = `${past.getFullYear()}-${String(past.getMonth() + 1).padStart(2, '0')}-${String(past.getDate()).padStart(2, '0')}`;
+            } else if (preset === 'CUSTOM') {
+                startDate = document.getElementById('db-start-date').value;
+                endDate = document.getElementById('db-end-date').value;
+            }
+
+            // Jika Semua Hari Kerja dipilih, kembalikan seluruh workersDatabase
+            if (preset === 'ALL') {
+                return workersDatabase;
+            }
+
+            // Hitung ulang statistik kehadiran khusus pada rentang hari kerja yang dipilih
+            const categoryMap = new Map(workersDatabase.map(w => [w.name.toLowerCase(), w.category]));
+            const map = new Map();
+
+            attendanceRecords.forEach(rec => {
+                if (startDate && rec.date < startDate) return;
+                if (endDate && rec.date > endDate) return;
+
+                const cleanName = rec.name.trim();
+                const key = cleanName.toLowerCase();
+
+                if (!map.has(key)) {
+                    map.set(key, {
+                        id: rec.workerId || 'PKJ-' + String(map.size + 1).padStart(3, '0'),
+                        name: cleanName,
+                        category: categoryMap.get(key) || 'PEKERJA BARU',
+                        firstDate: rec.date,
+                        lastDate: rec.date,
+                        totalPresent: 0,
+                        fullCount: 0,
+                        halfCount: 0,
+                        absentCount: 0
+                    });
+                }
+
+                const w = map.get(key);
+                if (rec.date < w.firstDate) w.firstDate = rec.date;
+                if (rec.date > w.lastDate) w.lastDate = rec.date;
+
+                if (rec.status === 'FULL') {
+                    w.fullCount++;
+                    w.totalPresent++;
+                } else if (rec.status === 'SETENGAH HARI') {
+                    w.halfCount++;
+                    w.totalPresent++;
+                } else if (rec.status === 'ABSEN') {
+                    w.absentCount++;
+                }
+            });
+
+            const list = Array.from(map.values());
+            list.sort((a, b) => b.totalPresent - a.totalPresent);
+            return list;
+        }
+
         function renderWorkersTable() {
             const tbody = document.getElementById('workers-db-tbody');
             const categoryFilter = document.getElementById('filter-worker-category').value;
             const searchQuery = document.getElementById('search-worker-db').value.trim().toLowerCase();
 
-            let filtered = workersDatabase;
+            let baseWorkers = getFilteredWorkersByWorkDays();
+
             if (categoryFilter !== 'ALL') {
-                filtered = filtered.filter(w => w.category === categoryFilter);
+                baseWorkers = baseWorkers.filter(w => w.category === categoryFilter);
             }
             if (searchQuery) {
-                filtered = filtered.filter(w => w.name.toLowerCase().includes(searchQuery));
+                baseWorkers = baseWorkers.filter(w => w.name.toLowerCase().includes(searchQuery));
+            }
+
+            // Hitung jumlah orang untuk masing-masing 3 button
+            const countFullWorkers = baseWorkers.filter(w => w.fullCount > 0).length;
+            const countHalfWorkers = baseWorkers.filter(w => w.halfCount > 0).length;
+            const countAbsentWorkers = baseWorkers.filter(w => w.absentCount > 0).length;
+
+            document.getElementById('db-count-full').innerHTML = `${countFullWorkers} <span class="text-xs font-normal">org</span>`;
+            document.getElementById('db-count-half').innerHTML = `${countHalfWorkers} <span class="text-xs font-normal">org</span>`;
+            document.getElementById('db-count-absen').innerHTML = `${countAbsentWorkers} <span class="text-xs font-normal">org</span>`;
+
+            // Update tampilan aktif pada 3 tombol status
+            const btnFull = document.getElementById('btn-db-status-full');
+            const btnHalf = document.getElementById('btn-db-status-half');
+            const btnAbsen = document.getElementById('btn-db-status-absen');
+            const resetBtn = document.getElementById('btn-reset-db-status');
+
+            [btnFull, btnHalf, btnAbsen].forEach(b => b.classList.remove('ring-2', 'ring-blue-600', 'shadow-sm'));
+            if (dbStatusFilter === 'FULL') btnFull.classList.add('ring-2', 'ring-blue-600', 'shadow-sm');
+            if (dbStatusFilter === 'SETENGAH HARI') btnHalf.classList.add('ring-2', 'ring-blue-600', 'shadow-sm');
+            if (dbStatusFilter === 'ABSEN') btnAbsen.classList.add('ring-2', 'ring-blue-600', 'shadow-sm');
+
+            if (dbStatusFilter !== 'ALL') resetBtn.classList.remove('hidden');
+            else resetBtn.classList.add('hidden');
+
+            // Terapkan filter status dari 3 button
+            let filtered = baseWorkers;
+            if (dbStatusFilter === 'FULL') {
+                filtered = filtered.filter(w => w.fullCount > 0);
+            } else if (dbStatusFilter === 'SETENGAH HARI') {
+                filtered = filtered.filter(w => w.halfCount > 0);
+            } else if (dbStatusFilter === 'ABSEN') {
+                filtered = filtered.filter(w => w.absentCount > 0);
             }
 
             if (filtered.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="9" class="py-8 text-center text-slate-400">Tidak ada data pekerja yang sesuai filter.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="9" class="py-8 text-center text-slate-400">Tidak ada data pekerja yang sesuai filter hari kerja / status tersebut.</td></tr>`;
                 return;
             }
 
@@ -1565,7 +1803,7 @@
             document.getElementById('print-payroll-generated').textContent = `Dicetak: ${formatDateIndo(getTodayLocal())}`;
             document.getElementById('print-payroll-summary-count').textContent = `Pekerja Menerima Gaji: ${paidWorkersCount} dari ${rows.length} Orang`;
 
-            document.body.classList.remove('printing-daily');
+            document.body.classList.remove('printing-daily', 'printing-history');
             document.body.classList.add('printing-payroll');
             window.print();
             setTimeout(() => {
@@ -1604,16 +1842,19 @@
         }
 
         // ==========================================
-        // TAB 4: RIWAYAT ABSENSI
+        // TAB 4: RIWAYAT ABSENSI (FILTER, PRINT, EXPORT)
         // ==========================================
-        function renderHistoryTable() {
-            const tbody = document.getElementById('history-tbody');
+        function getFilteredHistoryRecords() {
             const monthFilter = document.getElementById('history-month-filter').value;
+            const statusFilter = document.getElementById('history-status-filter').value;
             const nameFilter = document.getElementById('history-name-filter').value.trim().toLowerCase();
 
             let filtered = [...attendanceRecords];
             if (monthFilter) {
                 filtered = filtered.filter(r => r.date.startsWith(monthFilter));
+            }
+            if (statusFilter && statusFilter !== 'ALL') {
+                filtered = filtered.filter(r => r.status === statusFilter);
             }
             if (nameFilter) {
                 filtered = filtered.filter(r => r.name.toLowerCase().includes(nameFilter));
@@ -1621,19 +1862,26 @@
 
             // Urutkan dari tanggal terbaru
             filtered.sort((a, b) => b.date.localeCompare(a.date));
+            return filtered;
+        }
+
+        function renderHistoryTable() {
+            const tbody = document.getElementById('history-tbody');
+            const filtered = getFilteredHistoryRecords();
 
             if (filtered.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-400">Tidak ada riwayat absensi yang cocok.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400">Tidak ada riwayat absensi yang cocok.</td></tr>`;
                 return;
             }
 
-            tbody.innerHTML = filtered.map(r => {
+            tbody.innerHTML = filtered.map((r, idx) => {
                 let statusBadge = `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700">FULL</span>`;
                 if (r.status === 'SETENGAH HARI') statusBadge = `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-700">SETENGAH HARI</span>`;
                 if (r.status === 'ABSEN') statusBadge = `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-200 text-slate-700">ABSEN</span>`;
 
                 return `
                     <tr class="hover:bg-slate-50">
+                        <td class="py-3 px-3 text-center text-slate-500 font-medium">${idx + 1}</td>
                         <td class="py-3 px-4 text-xs font-medium text-slate-600">${formatDateIndo(r.date)}</td>
                         <td class="py-3 px-4 font-bold text-slate-800">${escapeHtml(r.name)}</td>
                         <td class="py-3 px-4">${statusBadge}</td>
@@ -1642,6 +1890,60 @@
                     </tr>
                 `;
             }).join('');
+        }
+
+        function printHistoryReport() {
+            const filtered = getFilteredHistoryRecords();
+            if (filtered.length === 0) {
+                showToast('Tidak ada data riwayat absensi untuk dicetak.');
+                return;
+            }
+
+            const monthFilter = document.getElementById('history-month-filter').value;
+            const statusFilter = document.getElementById('history-status-filter').value;
+            const nameFilter = document.getElementById('history-name-filter').value.trim();
+
+            const filterParts = [];
+            if (monthFilter) filterParts.push(`Bulan: ${formatMonthIndo(monthFilter)}`);
+            if (statusFilter !== 'ALL') filterParts.push(`Status: ${statusFilter}`);
+            if (nameFilter) filterParts.push(`Nama: "${nameFilter}"`);
+
+            document.getElementById('print-history-filter-info').textContent = filterParts.length > 0 ? filterParts.join(' • ') : 'Filter: Semua Riwayat Absensi';
+            document.getElementById('print-history-generated').textContent = `Dicetak: ${formatDateIndo(getTodayLocal())}`;
+            document.getElementById('print-history-total-count').textContent = `Total Catatan: ${filtered.length} Baris`;
+
+            document.body.classList.remove('printing-daily', 'printing-payroll');
+            document.body.classList.add('printing-history');
+            window.print();
+            setTimeout(() => {
+                document.body.classList.remove('printing-history');
+            }, 500);
+        }
+
+        function exportHistory(format) {
+            const filtered = getFilteredHistoryRecords();
+            if (filtered.length === 0) {
+                showToast('Tidak ada data riwayat untuk di-export.');
+                return;
+            }
+
+            const exportData = filtered.map((r, idx) => ({
+                'No': idx + 1,
+                'Tanggal': r.date,
+                'Nama Pekerja': r.name,
+                'Status Kerja': r.status,
+                'Status Pembayaran': r.paymentStatus,
+                'Keterangan': r.note || '-'
+            }));
+
+            const ws = XLSX.utils.json_to_sheet(exportData);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Riwayat Absensi');
+
+            const monthLabel = document.getElementById('history-month-filter').value || 'Semua';
+            const fileName = `Riwayat_Absensi_Pekerja_${monthLabel}.${format}`;
+            XLSX.writeFile(wb, fileName);
+            showToast(`File ${fileName} berhasil diunduh!`);
         }
 
         // ==========================================
